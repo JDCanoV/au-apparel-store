@@ -1,0 +1,665 @@
+import { sql } from "drizzle-orm";
+import {
+  bigint,
+  boolean,
+  char,
+  check,
+  customType,
+  index,
+  integer,
+  jsonb,
+  numeric,
+  pgTable,
+  primaryKey,
+  text,
+  timestamp,
+  uniqueIndex,
+  uuid,
+  type AnyPgColumn,
+} from "drizzle-orm/pg-core";
+
+/**
+ * Espejo tipado en Drizzle del esquema SQL (supabase/migrations/0001_init.sql).
+ * La FUENTE DE VERDAD es el SQL de supabase/ (funciones, RLS, triggers).
+ * Si la DB cambia, regenerar con:  npm run db:pull
+ */
+
+const tsvector = customType<{ data: string }>({
+  dataType() {
+    return "tsvector";
+  },
+});
+
+const createdAt = () =>
+  timestamp("created_at", { withTimezone: true }).notNull().defaultNow();
+const updatedAt = () =>
+  timestamp("updated_at", { withTimezone: true }).notNull().defaultNow();
+
+// ---------------------------------------------------------------------
+// Configuración de tienda (datos legales AU)
+// ---------------------------------------------------------------------
+export const storeSettings = pgTable(
+  "store_settings",
+  {
+    id: boolean("id").primaryKey().default(true),
+    legal_name: text("legal_name").notNull(),
+    abn: text("abn").notNull(),
+    acn: text("acn"),
+    gst_rate: numeric("gst_rate", { precision: 5, scale: 4 }).notNull().default("0.1000"),
+    currency: char("currency", { length: 3 }).notNull().default("AUD"),
+    free_shipping_threshold_cents: integer("free_shipping_threshold_cents"),
+    standard_return_window_days: integer("standard_return_window_days").notNull().default(30),
+    support_email: text("support_email").notNull(),
+    updated_at: updatedAt(),
+  },
+  (t) => [check("store_settings_singleton", sql`${t.id}`)],
+);
+
+// ---------------------------------------------------------------------
+// Catálogo
+// ---------------------------------------------------------------------
+export const categories = pgTable(
+  "categories",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    parent_id: uuid("parent_id").references((): AnyPgColumn => categories.id, {
+      onDelete: "set null",
+    }),
+    slug: text("slug").notNull().unique(),
+    name: text("name").notNull(),
+    description: text("description"),
+    position: integer("position").notNull().default(0),
+    is_active: boolean("is_active").notNull().default(true),
+    created_at: createdAt(),
+    updated_at: updatedAt(),
+  },
+  (t) => [index("categories_parent_idx").on(t.parent_id)],
+);
+
+export const products = pgTable(
+  "products",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    slug: text("slug").notNull().unique(),
+    title: text("title").notNull(),
+    description: text("description"),
+    vendor: text("vendor"),
+    product_type: text("product_type").default("apparel"),
+    tags: text("tags").array().notNull().default(sql`'{}'::text[]`),
+    status: text("status").notNull().default("draft"),
+    seo_title: text("seo_title"),
+    seo_description: text("seo_description"),
+    published_at: timestamp("published_at", { withTimezone: true }),
+    search_document: tsvector("search_document").generatedAlwaysAs(
+      sql`to_tsvector('simple', coalesce(title,'') || ' ' || coalesce(vendor,'') || ' ' || coalesce(description,''))`,
+    ),
+    created_at: createdAt(),
+    updated_at: updatedAt(),
+  },
+  (t) => [
+    index("products_search_idx").using("gin", t.search_document),
+    index("products_tags_idx").using("gin", t.tags),
+    check(
+      "products_status_check",
+      sql`${t.status} in ('draft','active','archived')`,
+    ),
+  ],
+);
+
+export const productOptions = pgTable(
+  "product_options",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    product_id: uuid("product_id")
+      .notNull()
+      .references(() => products.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    position: integer("position").notNull().default(0),
+  },
+  (t) => [uniqueIndex("product_options_product_name_key").on(t.product_id, t.name)],
+);
+
+export const productOptionValues = pgTable(
+  "product_option_values",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    option_id: uuid("option_id")
+      .notNull()
+      .references(() => productOptions.id, { onDelete: "cascade" }),
+    value: text("value").notNull(),
+    position: integer("position").notNull().default(0),
+  },
+  (t) => [uniqueIndex("product_option_values_option_value_key").on(t.option_id, t.value)],
+);
+
+export const variants = pgTable(
+  "variants",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    product_id: uuid("product_id")
+      .notNull()
+      .references(() => products.id, { onDelete: "cascade" }),
+    sku: text("sku").notNull().unique(),
+    title: text("title").notNull(),
+    price_cents: integer("price_cents").notNull(),
+    compare_at_price_cents: integer("compare_at_price_cents"),
+    cost_cents: integer("cost_cents"),
+    barcode: text("barcode"),
+    weight_grams: integer("weight_grams"),
+    requires_shipping: boolean("requires_shipping").notNull().default(true),
+    track_inventory: boolean("track_inventory").notNull().default(true),
+    allow_backorder: boolean("allow_backorder").notNull().default(false),
+    status: text("status").notNull().default("active"),
+    position: integer("position").notNull().default(0),
+    created_at: createdAt(),
+    updated_at: updatedAt(),
+  },
+  (t) => [
+    index("variants_product_idx").on(t.product_id),
+    check("variants_price_nonneg", sql`${t.price_cents} >= 0`),
+    check("variants_status_check", sql`${t.status} in ('active','archived')`),
+  ],
+);
+
+export const variantOptionValues = pgTable(
+  "variant_option_values",
+  {
+    variant_id: uuid("variant_id")
+      .notNull()
+      .references(() => variants.id, { onDelete: "cascade" }),
+    option_value_id: uuid("option_value_id")
+      .notNull()
+      .references(() => productOptionValues.id, { onDelete: "cascade" }),
+  },
+  (t) => [primaryKey({ columns: [t.variant_id, t.option_value_id] })],
+);
+
+export const productImages = pgTable(
+  "product_images",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    product_id: uuid("product_id")
+      .notNull()
+      .references(() => products.id, { onDelete: "cascade" }),
+    variant_id: uuid("variant_id").references(() => variants.id, {
+      onDelete: "set null",
+    }),
+    storage_path: text("storage_path").notNull(),
+    alt_text: text("alt_text"),
+    position: integer("position").notNull().default(0),
+    created_at: createdAt(),
+  },
+  (t) => [index("product_images_product_idx").on(t.product_id, t.position)],
+);
+
+export const productCategories = pgTable(
+  "product_categories",
+  {
+    product_id: uuid("product_id")
+      .notNull()
+      .references(() => products.id, { onDelete: "cascade" }),
+    category_id: uuid("category_id")
+      .notNull()
+      .references(() => categories.id, { onDelete: "cascade" }),
+  },
+  (t) => [primaryKey({ columns: [t.product_id, t.category_id] })],
+);
+
+// ---------------------------------------------------------------------
+// Inventario
+// ---------------------------------------------------------------------
+export const inventory = pgTable(
+  "inventory",
+  {
+    variant_id: uuid("variant_id")
+      .primaryKey()
+      .references(() => variants.id, { onDelete: "cascade" }),
+    stock_on_hand: integer("stock_on_hand").notNull().default(0),
+    stock_reserved: integer("stock_reserved").notNull().default(0),
+    stock_available: integer("stock_available").generatedAlwaysAs(
+      sql`stock_on_hand - stock_reserved`,
+    ),
+    low_stock_threshold: integer("low_stock_threshold").notNull().default(2),
+    updated_at: updatedAt(),
+  },
+  (t) => [
+    check("inventory_no_overreserve", sql`${t.stock_reserved} <= ${t.stock_on_hand}`),
+  ],
+);
+
+export const inventoryMovements = pgTable(
+  "inventory_movements",
+  {
+    id: bigint("id", { mode: "number" }).primaryKey().generatedAlwaysAsIdentity(),
+    variant_id: uuid("variant_id")
+      .notNull()
+      .references(() => variants.id, { onDelete: "cascade" }),
+    delta: integer("delta").notNull(),
+    reason: text("reason").notNull(),
+    reference_type: text("reference_type"),
+    reference_id: uuid("reference_id"),
+    note: text("note"),
+    created_by: uuid("created_by"),
+    created_at: createdAt(),
+  },
+  (t) => [index("inventory_movements_variant_idx").on(t.variant_id, t.created_at.desc())],
+);
+
+// ---------------------------------------------------------------------
+// Clientes y direcciones
+// ---------------------------------------------------------------------
+export const customers = pgTable(
+  "customers",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    user_id: uuid("user_id").unique(), // FK a auth.users (Supabase)
+    email: text("email").notNull(),
+    first_name: text("first_name"),
+    last_name: text("last_name"),
+    phone: text("phone"),
+    accepts_marketing: boolean("accepts_marketing").notNull().default(false),
+    notes: text("notes"),
+    created_at: createdAt(),
+    updated_at: updatedAt(),
+  },
+  (t) => [uniqueIndex("customers_email_lower_idx").on(sql`lower(${t.email})`)],
+);
+
+export const customerAddresses = pgTable(
+  "customer_addresses",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    customer_id: uuid("customer_id")
+      .notNull()
+      .references(() => customers.id, { onDelete: "cascade" }),
+    label: text("label"),
+    first_name: text("first_name").notNull(),
+    last_name: text("last_name").notNull(),
+    company: text("company"),
+    line1: text("line1").notNull(),
+    line2: text("line2"),
+    suburb: text("suburb").notNull(),
+    state: text("state").notNull(),
+    postcode: text("postcode").notNull(),
+    country: char("country", { length: 2 }).notNull().default("AU"),
+    phone: text("phone"),
+    is_default_shipping: boolean("is_default_shipping").notNull().default(false),
+    is_default_billing: boolean("is_default_billing").notNull().default(false),
+    created_at: createdAt(),
+    updated_at: updatedAt(),
+  },
+  (t) => [index("customer_addresses_customer_idx").on(t.customer_id)],
+);
+
+// ---------------------------------------------------------------------
+// Carrito
+// ---------------------------------------------------------------------
+export const carts = pgTable(
+  "carts",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    token: text("token").notNull().unique().default(sql`gen_random_uuid()::text`),
+    customer_id: uuid("customer_id").references(() => customers.id, {
+      onDelete: "set null",
+    }),
+    status: text("status").notNull().default("active"),
+    currency: char("currency", { length: 3 }).notNull().default("AUD"),
+    expires_at: timestamp("expires_at", { withTimezone: true }),
+    created_at: createdAt(),
+    updated_at: updatedAt(),
+  },
+  (t) => [
+    check(
+      "carts_status_check",
+      sql`${t.status} in ('active','converted','abandoned','expired')`,
+    ),
+  ],
+);
+
+export const cartItems = pgTable(
+  "cart_items",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    cart_id: uuid("cart_id")
+      .notNull()
+      .references(() => carts.id, { onDelete: "cascade" }),
+    variant_id: uuid("variant_id")
+      .notNull()
+      .references(() => variants.id, { onDelete: "cascade" }),
+    quantity: integer("quantity").notNull().default(1),
+    unit_price_cents: integer("unit_price_cents").notNull(),
+    added_at: timestamp("added_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex("cart_items_cart_variant_key").on(t.cart_id, t.variant_id),
+    check("cart_items_quantity_check", sql`${t.quantity} between 1 and 20`),
+  ],
+);
+
+// ---------------------------------------------------------------------
+// Descuentos
+// ---------------------------------------------------------------------
+export const discountCodes = pgTable(
+  "discount_codes",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    code: text("code").notNull(),
+    kind: text("kind").notNull(),
+    value: integer("value").notNull().default(0),
+    min_subtotal_cents: integer("min_subtotal_cents").notNull().default(0),
+    max_uses: integer("max_uses"),
+    used_count: integer("used_count").notNull().default(0),
+    starts_at: timestamp("starts_at", { withTimezone: true }),
+    ends_at: timestamp("ends_at", { withTimezone: true }),
+    is_active: boolean("is_active").notNull().default(true),
+    created_at: createdAt(),
+    updated_at: updatedAt(),
+  },
+  (t) => [uniqueIndex("discount_codes_code_upper_idx").on(sql`upper(${t.code})`)],
+);
+
+// ---------------------------------------------------------------------
+// Órdenes
+// ---------------------------------------------------------------------
+export const orders = pgTable(
+  "orders",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    order_number: bigint("order_number", { mode: "number" })
+      .generatedAlwaysAsIdentity({ startWith: 1000 })
+      .unique(),
+    order_ref: text("order_ref").generatedAlwaysAs(
+      sql`'AU-' || lpad(order_number::text, 6, '0')`,
+    ),
+    customer_id: uuid("customer_id").references(() => customers.id, {
+      onDelete: "set null",
+    }),
+    email: text("email").notNull(),
+    phone: text("phone"),
+    currency: char("currency", { length: 3 }).notNull().default("AUD"),
+    payment_status: text("payment_status").notNull().default("pending"),
+    fulfillment_status: text("fulfillment_status").notNull().default("unfulfilled"),
+    subtotal_cents: integer("subtotal_cents").notNull().default(0),
+    discount_total_cents: integer("discount_total_cents").notNull().default(0),
+    shipping_total_cents: integer("shipping_total_cents").notNull().default(0),
+    gst_total_cents: integer("gst_total_cents").notNull().default(0),
+    grand_total_cents: integer("grand_total_cents").notNull().default(0),
+    amount_refunded_cents: integer("amount_refunded_cents").notNull().default(0),
+    discount_code: text("discount_code"),
+    shipping_method: text("shipping_method"),
+    stripe_checkout_session_id: text("stripe_checkout_session_id").unique(),
+    stripe_payment_intent_id: text("stripe_payment_intent_id"),
+    customer_note: text("customer_note"),
+    tags: text("tags").array().notNull().default(sql`'{}'::text[]`),
+    placed_at: timestamp("placed_at", { withTimezone: true }),
+    cancelled_at: timestamp("cancelled_at", { withTimezone: true }),
+    created_at: createdAt(),
+    updated_at: updatedAt(),
+  },
+  (t) => [
+    index("orders_customer_idx").on(t.customer_id),
+    index("orders_created_idx").on(t.created_at.desc()),
+    check(
+      "orders_payment_status_check",
+      sql`${t.payment_status} in ('pending','paid','partially_refunded','refunded','failed','cancelled')`,
+    ),
+    check(
+      "orders_fulfillment_status_check",
+      sql`${t.fulfillment_status} in ('unfulfilled','partially_fulfilled','fulfilled')`,
+    ),
+    check(
+      "orders_totals_match",
+      sql`${t.grand_total_cents} = ${t.subtotal_cents} - ${t.discount_total_cents} + ${t.shipping_total_cents}`,
+    ),
+  ],
+);
+
+export const orderAddresses = pgTable(
+  "order_addresses",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    order_id: uuid("order_id")
+      .notNull()
+      .references(() => orders.id, { onDelete: "cascade" }),
+    kind: text("kind").notNull(),
+    first_name: text("first_name").notNull(),
+    last_name: text("last_name").notNull(),
+    company: text("company"),
+    line1: text("line1").notNull(),
+    line2: text("line2"),
+    suburb: text("suburb").notNull(),
+    state: text("state").notNull(),
+    postcode: text("postcode").notNull(),
+    country: char("country", { length: 2 }).notNull().default("AU"),
+    phone: text("phone"),
+  },
+  (t) => [uniqueIndex("order_addresses_order_kind_key").on(t.order_id, t.kind)],
+);
+
+export const orderItems = pgTable(
+  "order_items",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    order_id: uuid("order_id")
+      .notNull()
+      .references(() => orders.id, { onDelete: "cascade" }),
+    product_id: uuid("product_id").references(() => products.id, {
+      onDelete: "set null",
+    }),
+    variant_id: uuid("variant_id").references(() => variants.id, {
+      onDelete: "set null",
+    }),
+    product_title: text("product_title").notNull(),
+    variant_title: text("variant_title").notNull(),
+    sku: text("sku").notNull(),
+    unit_price_cents: integer("unit_price_cents").notNull(),
+    quantity: integer("quantity").notNull(),
+    line_subtotal_cents: integer("line_subtotal_cents").notNull(),
+    line_discount_cents: integer("line_discount_cents").notNull().default(0),
+    line_gst_cents: integer("line_gst_cents").notNull().default(0),
+    line_total_cents: integer("line_total_cents").notNull(),
+    quantity_fulfilled: integer("quantity_fulfilled").notNull().default(0),
+    quantity_refunded: integer("quantity_refunded").notNull().default(0),
+    weight_grams: integer("weight_grams"),
+    created_at: createdAt(),
+  },
+  (t) => [index("order_items_order_idx").on(t.order_id)],
+);
+
+export const orderEvents = pgTable(
+  "order_events",
+  {
+    id: bigint("id", { mode: "number" }).primaryKey().generatedAlwaysAsIdentity(),
+    order_id: uuid("order_id")
+      .notNull()
+      .references(() => orders.id, { onDelete: "cascade" }),
+    event_type: text("event_type").notNull(),
+    message: text("message"),
+    created_by: text("created_by").notNull().default("system"),
+    created_at: createdAt(),
+  },
+  (t) => [index("order_events_order_idx").on(t.order_id, t.created_at)],
+);
+
+// ---------------------------------------------------------------------
+// Fulfillment (envíos parciales)
+// ---------------------------------------------------------------------
+export const fulfillments = pgTable(
+  "fulfillments",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    order_id: uuid("order_id")
+      .notNull()
+      .references(() => orders.id, { onDelete: "cascade" }),
+    status: text("status").notNull().default("pending"),
+    carrier: text("carrier"),
+    service: text("service"),
+    tracking_number: text("tracking_number"),
+    tracking_url: text("tracking_url"),
+    label_path: text("label_path"),
+    shipped_at: timestamp("shipped_at", { withTimezone: true }),
+    delivered_at: timestamp("delivered_at", { withTimezone: true }),
+    created_at: createdAt(),
+    updated_at: updatedAt(),
+  },
+  (t) => [index("fulfillments_order_idx").on(t.order_id)],
+);
+
+export const fulfillmentItems = pgTable(
+  "fulfillment_items",
+  {
+    fulfillment_id: uuid("fulfillment_id")
+      .notNull()
+      .references(() => fulfillments.id, { onDelete: "cascade" }),
+    order_item_id: uuid("order_item_id")
+      .notNull()
+      .references(() => orderItems.id, { onDelete: "cascade" }),
+    quantity: integer("quantity").notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.fulfillment_id, t.order_item_id] })],
+);
+
+// ---------------------------------------------------------------------
+// Pagos y reembolsos
+// ---------------------------------------------------------------------
+export const payments = pgTable(
+  "payments",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    order_id: uuid("order_id")
+      .notNull()
+      .references(() => orders.id, { onDelete: "cascade" }),
+    provider: text("provider").notNull().default("stripe"),
+    stripe_payment_intent_id: text("stripe_payment_intent_id").unique(),
+    stripe_charge_id: text("stripe_charge_id"),
+    method: text("method"),
+    method_brand: text("method_brand"),
+    amount_cents: integer("amount_cents").notNull(),
+    fee_cents: integer("fee_cents"),
+    status: text("status").notNull(),
+    amount_refunded_cents: integer("amount_refunded_cents").notNull().default(0),
+    metadata: jsonb("metadata").$type<Record<string, unknown>>().notNull().default({}),
+    created_at: createdAt(),
+    updated_at: updatedAt(),
+  },
+  (t) => [index("payments_order_idx").on(t.order_id)],
+);
+
+export const refunds = pgTable("refunds", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  payment_id: uuid("payment_id")
+    .notNull()
+    .references(() => payments.id, { onDelete: "cascade" }),
+  order_id: uuid("order_id")
+    .notNull()
+    .references(() => orders.id, { onDelete: "cascade" }),
+  stripe_refund_id: text("stripe_refund_id").unique(),
+  amount_cents: integer("amount_cents").notNull(),
+  reason: text("reason"),
+  status: text("status").notNull().default("pending"),
+  created_at: createdAt(),
+});
+
+// ---------------------------------------------------------------------
+// Devoluciones
+// ---------------------------------------------------------------------
+export const returns = pgTable(
+  "returns",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    order_id: uuid("order_id")
+      .notNull()
+      .references(() => orders.id, { onDelete: "cascade" }),
+    customer_id: uuid("customer_id").references(() => customers.id, {
+      onDelete: "set null",
+    }),
+    status: text("status").notNull().default("requested"),
+    reason: text("reason"),
+    admin_note: text("admin_note"),
+    requested_at: timestamp("requested_at", { withTimezone: true }).notNull().defaultNow(),
+    approved_at: timestamp("approved_at", { withTimezone: true }),
+    received_at: timestamp("received_at", { withTimezone: true }),
+    refunded_at: timestamp("refunded_at", { withTimezone: true }),
+    created_at: createdAt(),
+    updated_at: updatedAt(),
+  },
+  (t) => [index("returns_order_idx").on(t.order_id)],
+);
+
+export const returnItems = pgTable("return_items", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  return_id: uuid("return_id")
+    .notNull()
+    .references(() => returns.id, { onDelete: "cascade" }),
+  order_item_id: uuid("order_item_id")
+    .notNull()
+    .references(() => orderItems.id, { onDelete: "cascade" }),
+  quantity: integer("quantity").notNull(),
+  reason: text("reason"),
+  condition: text("condition"),
+  restock: boolean("restock").notNull().default(true),
+  refund_amount_cents: integer("refund_amount_cents").notNull().default(0),
+  created_at: createdAt(),
+});
+
+// ---------------------------------------------------------------------
+// Reservas de stock (holds con TTL)
+// ---------------------------------------------------------------------
+export const stockReservations = pgTable(
+  "stock_reservations",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    variant_id: uuid("variant_id")
+      .notNull()
+      .references(() => variants.id, { onDelete: "cascade" }),
+    cart_id: uuid("cart_id").references(() => carts.id, { onDelete: "set null" }),
+    order_id: uuid("order_id").references(() => orders.id, { onDelete: "set null" }),
+    stripe_checkout_session_id: text("stripe_checkout_session_id"),
+    quantity: integer("quantity").notNull(),
+    status: text("status").notNull().default("active"),
+    expires_at: timestamp("expires_at", { withTimezone: true }).notNull(),
+    completed_at: timestamp("completed_at", { withTimezone: true }),
+    created_at: createdAt(),
+  },
+  (t) => [
+    index("stock_reservations_session_idx").on(t.stripe_checkout_session_id),
+    check(
+      "stock_reservations_status_check",
+      sql`${t.status} in ('active','completed','released','expired')`,
+    ),
+  ],
+);
+
+// ---------------------------------------------------------------------
+// Webhooks (idempotencia)
+// ---------------------------------------------------------------------
+export const webhookEvents = pgTable(
+  "webhook_events",
+  {
+    id: bigint("id", { mode: "number" }).primaryKey().generatedAlwaysAsIdentity(),
+    provider: text("provider").notNull().default("stripe"),
+    event_id: text("event_id").notNull(),
+    event_type: text("event_type").notNull(),
+    payload: jsonb("payload").$type<Record<string, unknown>>().notNull(),
+    status: text("status").notNull().default("received"),
+    attempts: integer("attempts").notNull().default(0),
+    error: text("error"),
+    received_at: timestamp("received_at", { withTimezone: true }).notNull().defaultNow(),
+    processed_at: timestamp("processed_at", { withTimezone: true }),
+  },
+  (t) => [uniqueIndex("webhook_events_provider_event_key").on(t.provider, t.event_id)],
+);
+
+// ---------------------------------------------------------------------
+// Tipos inferidos
+// ---------------------------------------------------------------------
+export type Product = typeof products.$inferSelect;
+export type Variant = typeof variants.$inferSelect;
+export type Inventory = typeof inventory.$inferSelect;
+export type Cart = typeof carts.$inferSelect;
+export type CartItem = typeof cartItems.$inferSelect;
+export type Order = typeof orders.$inferSelect;
+export type OrderItem = typeof orderItems.$inferSelect;
+export type Payment = typeof payments.$inferSelect;
+export type StockReservation = typeof stockReservations.$inferSelect;
+export type WebhookEvent = typeof webhookEvents.$inferSelect;
