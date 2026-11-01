@@ -28,12 +28,13 @@ function statusLabel(status: string) {
 }
 
 function formatDeadline(date: Date | null) {
-  if (!date) return "24 horas desde la realización del pedido";
-  return new Intl.DateTimeFormat("es-AU", {
+  if (!date) return "24 horas desde la realización del pedido (hora de Sidney)";
+  const formatted = new Intl.DateTimeFormat("es-AU", {
     dateStyle: "medium",
     timeStyle: "short",
     timeZone: "Australia/Sydney",
   }).format(date);
+  return `${formatted} (hora de Sidney)`;
 }
 
 export default async function OrderPage({
@@ -159,7 +160,7 @@ export default async function OrderPage({
             </div>
             <div className="sm:col-span-2">
               <dt className="text-xs text-neutral-500 uppercase tracking-wide">
-                Fecha límite de pago (expires_at)
+                Fecha límite de pago
               </dt>
               <dd className="font-medium text-red-700">
                 {formatDeadline(order.expires_at)}
