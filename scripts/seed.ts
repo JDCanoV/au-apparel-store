@@ -3,7 +3,7 @@
  * Ejecutar:  npm run db:seed
  * (requiere DATABASE_URL en .env.local y la migración aplicada)
  */
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 
 import { getDb } from "../src/lib/db";
 import {
@@ -21,16 +21,34 @@ import {
 async function main() {
   const db = getDb();
 
-  // Datos legales (REEMPLAZAR con los reales del cliente antes de producción)
+  // Datos legales y de transferencia bancaria de prueba
   await db
     .insert(storeSettings)
     .values({
+      id: true,
       legal_name: "AU Apparel Pty Ltd",
       abn: "12345678901",
       acn: "123456789",
       support_email: "hola@auapparel.com.au",
+      bank_account_name: "AU Apparel Test",
+      bank_bsb: "062000",
+      bank_account_number: "12345678",
+      bank_payid: "tienda@example.com",
+      bank_transfer_instructions:
+        "Por favor realizar la transferencia bancaria con el número de pedido como referencia.",
+      whatsapp_number: "+61400000000",
     })
-    .onConflictDoNothing();
+    .onConflictDoUpdate({
+      target: storeSettings.id,
+      set: {
+        bank_account_name: sql`coalesce(${storeSettings.bank_account_name}, 'AU Apparel Test')`,
+        bank_bsb: sql`coalesce(${storeSettings.bank_bsb}, '062000')`,
+        bank_account_number: sql`coalesce(${storeSettings.bank_account_number}, '12345678')`,
+        bank_payid: sql`coalesce(${storeSettings.bank_payid}, 'tienda@example.com')`,
+        whatsapp_number: sql`coalesce(${storeSettings.whatsapp_number}, '+61400000000')`,
+        bank_transfer_instructions: sql`coalesce(${storeSettings.bank_transfer_instructions}, 'Por favor realizar la transferencia bancaria con el número de pedido como referencia.')`,
+      },
+    });
 
   const slug = "essential-tee";
   const existing = await db
