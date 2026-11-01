@@ -84,7 +84,17 @@ export type TransferCheckoutState = {
 export async function placeTransferOrder(
   prevState: TransferCheckoutState,
   formData: FormData,
+): Promise<TransferCheckoutState>;
+export async function placeTransferOrder(
+  prevStateOrFormData: TransferCheckoutState | FormData,
+  formDataOrUndefined?: FormData,
 ): Promise<TransferCheckoutState> {
+  const formData =
+    formDataOrUndefined instanceof FormData
+      ? formDataOrUndefined
+      : prevStateOrFormData instanceof FormData
+        ? prevStateOrFormData
+        : new FormData();
 
   const rawData = {
     customer_name: String(formData.get("customer_name") ?? "").trim(),
