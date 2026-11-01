@@ -50,9 +50,25 @@ export const storeSettings = pgTable(
     free_shipping_threshold_cents: integer("free_shipping_threshold_cents"),
     standard_return_window_days: integer("standard_return_window_days").notNull().default(30),
     support_email: text("support_email").notNull(),
+    bank_account_name: text("bank_account_name"),
+    bank_bsb: text("bank_bsb"),
+    bank_account_number: text("bank_account_number"),
+    bank_payid: text("bank_payid"),
+    bank_transfer_instructions: text("bank_transfer_instructions"),
+    whatsapp_number: text("whatsapp_number"),
     updated_at: updatedAt(),
   },
-  (t) => [check("store_settings_singleton", sql`${t.id}`)],
+  (t) => [
+    check("store_settings_singleton", sql`${t.id}`),
+    check(
+      "store_settings_bank_bsb_check",
+      sql`${t.bank_bsb} is null or ${t.bank_bsb} ~ '^\\d{6}$'`,
+    ),
+    check(
+      "store_settings_whatsapp_check",
+      sql`${t.whatsapp_number} is null or ${t.whatsapp_number} ~ '^\\+[1-9]\\d{6,14}$'`,
+    ),
+  ],
 );
 
 // ---------------------------------------------------------------------
@@ -359,6 +375,43 @@ export const discountCodes = pgTable(
 );
 
 // ---------------------------------------------------------------------
+// Zonas de envío
+// ---------------------------------------------------------------------
+export const shippingZones = pgTable(
+  "shipping_zones",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    name: text("name").notNull(),
+    countries: char("countries", { length: 2 })
+      .array()
+      .notNull()
+      .default(sql`'{}'::char(2)[]`),
+    is_rest_of_world: boolean("is_rest_of_world").notNull().default(false),
+    standard_cents: integer("standard_cents").notNull(),
+    express_cents: integer("express_cents"),
+    free_threshold_cents: integer("free_threshold_cents"),
+    is_active: boolean("is_active").notNull().default(true),
+    position: integer("position").notNull().default(0),
+    created_at: createdAt(),
+    updated_at: updatedAt(),
+  },
+  (t) => [
+    uniqueIndex("shipping_zones_rest_of_world_idx")
+      .on(t.is_rest_of_world)
+      .where(sql`${t.is_rest_of_world} = true`),
+    check("shipping_zones_standard_cents_nonneg", sql`${t.standard_cents} >= 0`),
+    check(
+      "shipping_zones_express_cents_check",
+      sql`${t.express_cents} is null or ${t.express_cents} >= 0`,
+    ),
+    check(
+      "shipping_zones_free_threshold_check",
+      sql`${t.free_threshold_cents} is null or ${t.free_threshold_cents} >= 0`,
+    ),
+  ],
+);
+
+// ---------------------------------------------------------------------
 // Órdenes
 // ---------------------------------------------------------------------
 export const orders = pgTable(
@@ -375,10 +428,15 @@ export const orders = pgTable(
       onDelete: "set null",
     }),
     email: text("email").notNull(),
+    customer_name: text("customer_name"),
     phone: text("phone"),
     currency: char("currency", { length: 3 }).notNull().default("AUD"),
+    payment_method: text("payment_method").notNull().default("bank_transfer"),
     payment_status: text("payment_status").notNull().default("pending"),
     fulfillment_status: text("fulfillment_status").notNull().default("unfulfilled"),
+    shipping_zone_id: uuid("shipping_zone_id").references(() => shippingZones.id, {
+      onDelete: "set null",
+    }),
     subtotal_cents: integer("subtotal_cents").notNull().default(0),
     discount_total_cents: integer("discount_total_cents").notNull().default(0),
     shipping_total_cents: integer("shipping_total_cents").notNull().default(0),
@@ -392,6 +450,7 @@ export const orders = pgTable(
     customer_note: text("customer_note"),
     tags: text("tags").array().notNull().default(sql`'{}'::text[]`),
     placed_at: timestamp("placed_at", { withTimezone: true }),
+    expires_at: timestamp("expires_at", { withTimezone: true }),
     cancelled_at: timestamp("cancelled_at", { withTimezone: true }),
     created_at: createdAt(),
     updated_at: updatedAt(),
@@ -399,6 +458,13 @@ export const orders = pgTable(
   (t) => [
     index("orders_customer_idx").on(t.customer_id),
     index("orders_created_idx").on(t.created_at.desc()),
+    index("orders_expires_at_pending_idx")
+      .on(t.expires_at)
+      .where(sql`${t.payment_status} = 'pending'`),
+    check(
+      "orders_payment_method_check",
+      sql`${t.payment_method} in ('bank_transfer','stripe')`,
+    ),
     check(
       "orders_payment_status_check",
       sql`${t.payment_status} in ('pending','paid','partially_refunded','refunded','failed','cancelled')`,
@@ -427,13 +493,24 @@ export const orderAddresses = pgTable(
     company: text("company"),
     line1: text("line1").notNull(),
     line2: text("line2"),
-    suburb: text("suburb").notNull(),
-    state: text("state").notNull(),
-    postcode: text("postcode").notNull(),
+    suburb: text("suburb"),
+    city: text("city"),
+    state: text("state"),
+    postcode: text("postcode"),
     country: char("country", { length: 2 }).notNull().default("AU"),
     phone: text("phone"),
   },
-  (t) => [uniqueIndex("order_addresses_order_kind_key").on(t.order_id, t.kind)],
+  (t) => [
+    uniqueIndex("order_addresses_order_kind_key").on(t.order_id, t.kind),
+    check(
+      "order_addresses_au_address_check",
+      sql`${t.country} <> 'AU' or (${t.state} is not null and ${t.postcode} is not null and ${t.state} in ('NSW','VIC','QLD','WA','SA','TAS','ACT','NT') and ${t.postcode} ~ '^\\d{4}$')`,
+    ),
+    check(
+      "order_addresses_suburb_or_city_check",
+      sql`${t.suburb} is not null or ${t.city} is not null`,
+    ),
+  ],
 );
 
 export const orderItems = pgTable(
@@ -539,10 +616,23 @@ export const payments = pgTable(
     status: text("status").notNull(),
     amount_refunded_cents: integer("amount_refunded_cents").notNull().default(0),
     metadata: jsonb("metadata").$type<Record<string, unknown>>().notNull().default({}),
+    transfer_reference: text("transfer_reference"),
+    confirmed_by: uuid("confirmed_by"),
+    confirmed_at: timestamp("confirmed_at", { withTimezone: true }),
     created_at: createdAt(),
     updated_at: updatedAt(),
   },
-  (t) => [index("payments_order_idx").on(t.order_id)],
+  (t) => [
+    index("payments_order_idx").on(t.order_id),
+    check(
+      "payments_provider_check",
+      sql`${t.provider} in ('stripe','bank_transfer','other')`,
+    ),
+    check(
+      "payments_method_check",
+      sql`${t.method} in ('card','afterpay_clearpay','zip','link','bank_transfer','other')`,
+    ),
+  ],
 );
 
 export const refunds = pgTable("refunds", {
@@ -663,3 +753,5 @@ export type OrderItem = typeof orderItems.$inferSelect;
 export type Payment = typeof payments.$inferSelect;
 export type StockReservation = typeof stockReservations.$inferSelect;
 export type WebhookEvent = typeof webhookEvents.$inferSelect;
+export type ShippingZone = typeof shippingZones.$inferSelect;
+export type StoreSettings = typeof storeSettings.$inferSelect;
