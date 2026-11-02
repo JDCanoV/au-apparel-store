@@ -298,5 +298,71 @@ describe.skipIf(!url)(
           select stock_on_hand from inventory where variant_id = ${variant.id}`;
         expect(inv.stock_on_hand).toBe(3);
       }));
+
+    it("verifies full acceptance lifecycle: create Remera Test, add TEST-M, adjust stock +5, publish, archive", () =>
+      inTx(async (tx) => {
+        const db = createTestDb(tx);
+        const adminId = await getAdminId(tx);
+
+        // 1) Crear producto "Remera Test" (slug remera-test)
+        const product = await createProduct(db, {
+          title: "Remera Test",
+          slug: "remera-test",
+        });
+        expect(product.title).toBe("Remera Test");
+        expect(product.slug).toBe("remera-test");
+        expect(product.status).toBe("draft");
+
+        // 2) Agregar variante SKU TEST-M a 29.90 (2990 centavos)
+        const variant = await upsertVariant(db, {
+          productId: product.id,
+          sku: "TEST-M",
+          title: "Remera Test - M",
+          priceCents: 2990,
+        });
+        expect(variant.sku).toBe("TEST-M");
+        expect(variant.price_cents).toBe(2990);
+
+        // 3) Ajustar stock +5
+        const stockResult = await adjustVariantStock(db, {
+          variantId: variant.id,
+          delta: 5,
+          adminId,
+          note: "Stock inicial",
+        });
+        expect(stockResult.stockOnHand).toBe(5);
+
+        // 4) Publicarlo y verificar que aparece en productos activos (/shop)
+        await setProductStatus(db, {
+          productId: product.id,
+          status: "active",
+        });
+
+        const activeShopProducts = await tx<
+          { id: string; title: string; slug: string; stock_available: number }[]
+        >`
+          select p.id, p.title, p.slug, i.stock_available
+          from products p
+          inner join variants v on v.product_id = p.id
+          left join inventory i on i.variant_id = v.id
+          where p.status = 'active' and p.id = ${product.id}
+        `;
+        expect(activeShopProducts).toHaveLength(1);
+        expect(activeShopProducts[0].title).toBe("Remera Test");
+        expect(activeShopProducts[0].stock_available).toBe(5);
+
+        // 5) Archivarlo y verificar que desaparece de /shop
+        await setProductStatus(db, {
+          productId: product.id,
+          status: "archived",
+        });
+
+        const archivedShopProducts = await tx<{ id: string }[]>`
+          select p.id
+          from products p
+          where p.status = 'active' and p.id = ${product.id}
+        `;
+        expect(archivedShopProducts).toHaveLength(0);
+      }));
   },
 );
