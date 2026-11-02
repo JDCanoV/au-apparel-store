@@ -1,6 +1,17 @@
 import { expect, test, type Page } from "@playwright/test";
 
-import { expireOrder, pickVariantWithStock, readOrderRef, readStock, sql } from "./helpers/db";
+import {
+  expireOrder,
+  expireOverdueOrders,
+  pickVariantWithStock,
+  readOrderRef,
+  readStock,
+  sql,
+} from "./helpers/db";
+
+test.beforeEach(async () => {
+  await expireOverdueOrders();
+});
 
 test.afterAll(async () => {
   await sql.end();
@@ -59,10 +70,12 @@ test("transfer order: reserve on checkout, commit when admin confirms payment", 
     await loginAdmin(page);
     await page.goto("/admin/orders");
     await page.getByRole("link", { name: order.ref, exact: true }).click();
-    await page.getByLabel("Referencia de transferencia (opcional)").fill(`E2E-${Date.now()}`);
+    const reference = `E2E-${Date.now()}`;
+    await page.getByLabel("Referencia de transferencia (opcional)").fill(reference);
     await page.getByRole("button", { name: "Confirmar pago", exact: true }).click();
-    await expect(page.getByRole("status")).toHaveText("Pago confirmado exitosamente.");
-    await expect(page.getByText("Pagado").first()).toBeVisible();
+    // The page re-renders as paid (the action form unmounts), so assert on the paid view.
+    await expect(page.getByText(`Ref: ${reference}`, { exact: true })).toBeVisible();
+    await expect(page.getByText("Pagado", { exact: true })).toBeVisible();
 
     expect(await readStock(variant.id)).toEqual({
       stock_on_hand: before.stock_on_hand - 1,

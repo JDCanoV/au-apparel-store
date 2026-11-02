@@ -47,3 +47,8 @@ export async function expireOrder(orderId: string): Promise<void> {
   await sql`update orders set expires_at = now() - interval '1 minute' where id = ${orderId}`;
   await sql`select expire_unpaid_orders()`;
 }
+
+/** Flush orders that are already overdue so they cannot skew stock deltas mid-test. */
+export async function expireOverdueOrders(): Promise<void> {
+  await sql`select expire_unpaid_orders()`;
+}
