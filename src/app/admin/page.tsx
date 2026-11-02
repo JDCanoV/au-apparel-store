@@ -31,6 +31,12 @@ export default async function AdminPage() {
 
       <nav className="flex gap-4">
         <Link
+          href="/admin/products"
+          className="text-sm font-medium text-neutral-900 underline hover:text-neutral-700"
+        >
+          Productos
+        </Link>
+        <Link
           href="/admin/orders"
           className="text-sm font-medium text-neutral-900 underline hover:text-neutral-700"
         >
