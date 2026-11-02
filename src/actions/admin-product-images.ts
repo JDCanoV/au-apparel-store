@@ -91,15 +91,10 @@ async function validateImageContent(file: File): Promise<string | null> {
  * Server action para subir una nueva imagen de producto.
  */
 export async function uploadProductImageAction(
-  prevStateOrFormData: AdminProductImageActionState | FormData,
-  maybeFormData?: FormData,
+  _prevState: AdminProductImageActionState,
+  formData: FormData,
 ): Promise<AdminProductImageActionState> {
   await requireAdmin();
-
-  const formData =
-    maybeFormData instanceof FormData
-      ? maybeFormData
-      : (prevStateOrFormData as FormData);
 
   const rawEntries = Object.fromEntries(formData.entries());
   const parsed = uploadProductImageSchema.safeParse(rawEntries);
