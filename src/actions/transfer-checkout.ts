@@ -76,7 +76,15 @@ const transferCheckoutSchema = z
 
 export type TransferCheckoutInput = z.infer<typeof transferCheckoutSchema>;
 
-export async function placeTransferOrder(formData: FormData) {
+export type TransferCheckoutState = {
+  error?: string;
+  fieldErrors?: Record<string, string>;
+};
+
+export async function placeTransferOrder(
+  _prevState: TransferCheckoutState,
+  formData: FormData,
+): Promise<TransferCheckoutState> {
   const rawData = {
     customer_name: String(formData.get("customer_name") ?? "").trim(),
     email: String(formData.get("email") ?? "").trim(),
@@ -95,8 +103,17 @@ export async function placeTransferOrder(formData: FormData) {
 
   const parsed = transferCheckoutSchema.safeParse(rawData);
   if (!parsed.success) {
-    const firstError = parsed.error.issues[0]?.message ?? "Datos inválidos en el formulario.";
-    throw new Error(firstError);
+    const fieldErrors: Record<string, string> = {};
+    for (const issue of parsed.error.issues) {
+      const field = issue.path[0];
+      if (typeof field === "string" && !fieldErrors[field]) {
+        fieldErrors[field] = issue.message;
+      }
+    }
+    return {
+      error: "Por favor revisá los datos ingresados en el formulario.",
+      fieldErrors,
+    };
   }
 
   const input = parsed.data;
@@ -104,12 +121,12 @@ export async function placeTransferOrder(formData: FormData) {
 
   const cart = await getExistingCart();
   if (!cart) {
-    throw new Error("Tu carrito está vacío.");
+    return { error: "Tu carrito está vacío." };
   }
 
   const lines = await getCartDetailed(cart.id);
   if (lines.length === 0) {
-    throw new Error("Tu carrito está vacío.");
+    return { error: "Tu carrito está vacío." };
   }
 
   // Validación temprana de stock en aplicación
@@ -117,9 +134,9 @@ export async function placeTransferOrder(formData: FormData) {
     if (!line.trackInventory || line.allowBackorder) continue;
     const available = line.stockAvailable ?? 0;
     if (available < line.quantity) {
-      throw new Error(
-        `Sin stock suficiente de ${line.productTitle} (${line.variantTitle}). Disponible: ${available}.`,
-      );
+      return {
+        error: `Sin stock suficiente de ${line.productTitle} (${line.variantTitle}). Disponible: ${available}.`,
+      };
     }
   }
 
@@ -131,14 +148,24 @@ export async function placeTransferOrder(formData: FormData) {
 
   const matchedZone = resolveShippingZone(zones, input.country);
   if (!matchedZone) {
-    throw new Error("No hay cobertura de envío para el país seleccionado.");
+    return {
+      error: "No hay cobertura de envío para el país seleccionado.",
+      fieldErrors: {
+        country: "No hay cobertura de envío para el país seleccionado.",
+      },
+    };
   }
 
   const { config: shippingConfig, expressAvailable } = shippingConfigFromZone(matchedZone);
 
   // Si express es null en la zona, rechazar express antes de calcular totales
   if (input.shipping_method === "express" && !expressAvailable) {
-    throw new Error("El envío Express no está disponible para este destino.");
+    return {
+      error: "El envío Express no está disponible para este destino.",
+      fieldErrors: {
+        shipping_method: "El envío Express no está disponible para este destino.",
+      },
+    };
   }
 
   // Totales calculados exclusivamente en el servidor desde la DB
@@ -265,9 +292,10 @@ export async function placeTransferOrder(formData: FormData) {
     const cause = err instanceof Error ? err.cause : undefined;
     const errorMsg = `${err instanceof Error ? err.message : String(err)} ${cause instanceof Error ? cause.message : ""}`;
     if (errorMsg.includes("STOCK_INSUFICIENTE")) {
-      throw new Error(
-        "Sin stock suficiente para completar la compra. Actualizá el carrito e intentá de nuevo.",
-      );
+      return {
+        error:
+          "Sin stock suficiente para completar la compra. Actualizá el carrito e intentá de nuevo.",
+      };
     }
     throw err;
   }
