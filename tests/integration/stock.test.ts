@@ -113,7 +113,15 @@ describe.skipIf(!url)(
         insert into orders (email, expires_at) values ('test@example.com', ${expiresAt}::timestamptz)
         returning id`;
       await tx`update stock_reservations set order_id = ${order.id} where id = ${reservationId}`;
+      await tx`
+        insert into payments (order_id, provider, method, status, amount_cents)
+        values (${order.id}, 'bank_transfer', 'bank_transfer', 'requires_action', 5000)`;
       return order.id;
+    }
+
+    async function paymentStatus(tx: Tx, orderId: string) {
+      const [p] = await tx<{ status: string }[]>`select status from payments where order_id = ${orderId}`;
+      return p.status;
     }
 
     it("expire_unpaid_orders cancels expired orders and releases their stock", () =>
@@ -135,6 +143,7 @@ describe.skipIf(!url)(
         expect(res.status).toBe("expired");
         expect(await stock(tx, v)).toEqual({ stock_on_hand: 5, stock_reserved: 0 });
         expect(events.map((e) => e.event_type)).toEqual(["order_expired"]);
+        expect(await paymentStatus(tx, orderId)).toBe("failed");
       }));
 
     it("expire_unpaid_orders leaves non-expired pending orders untouched", () =>
@@ -154,6 +163,7 @@ describe.skipIf(!url)(
         expect(order.payment_status).toBe("pending");
         expect(res.status).toBe("active");
         expect(await stock(tx, v)).toEqual({ stock_on_hand: 5, stock_reserved: 2 });
+        expect(await paymentStatus(tx, orderId)).toBe("requires_action");
       }));
   },
 );
