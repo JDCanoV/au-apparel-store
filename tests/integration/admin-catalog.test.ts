@@ -304,23 +304,24 @@ describe.skipIf(!url)(
         const db = createTestDb(tx);
         const adminId = await getAdminId(tx);
 
+        const suffix = crypto.randomUUID().slice(0, 8);
         // 1) Crear producto "Remera Test" (slug remera-test)
         const product = await createProduct(db, {
           title: "Remera Test",
-          slug: "remera-test",
+          slug: `remera-test-${suffix}`,
         });
         expect(product.title).toBe("Remera Test");
-        expect(product.slug).toBe("remera-test");
+        expect(product.slug).toBe(`remera-test-${suffix}`);
         expect(product.status).toBe("draft");
 
         // 2) Agregar variante SKU TEST-M a 29.90 (2990 centavos)
         const variant = await upsertVariant(db, {
           productId: product.id,
-          sku: "TEST-M",
+          sku: `TEST-M-${suffix}`,
           title: "Remera Test - M",
           priceCents: 2990,
         });
-        expect(variant.sku).toBe("TEST-M");
+        expect(variant.sku).toBe(`TEST-M-${suffix}`);
         expect(variant.price_cents).toBe(2990);
 
         // 3) Ajustar stock +5
