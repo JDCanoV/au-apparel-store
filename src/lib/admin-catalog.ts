@@ -17,6 +17,15 @@ export class CatalogError extends Error {
   }
 }
 
+// Drizzle wraps Postgres errors (DrizzleQueryError): the code and RAISE text live in `cause`.
+function pgError(err: unknown): { code?: string; message: string } {
+  const cause = err instanceof Error ? err.cause : undefined;
+  const source = cause && typeof cause === "object" ? cause : err;
+  const code = source && typeof source === "object" && "code" in source ? String(source.code) : undefined;
+  const message = source instanceof Error ? source.message : String(source);
+  return { code, message };
+}
+
 /**
  * Pure function that generates a URL-friendly slug from text.
  * Converts to lowercase, strips accents/diacritics, and replaces non-alphanumeric chars with hyphens.
@@ -75,7 +84,7 @@ export async function createProduct(
       return product;
     } catch (err: unknown) {
       if (err instanceof CatalogError) throw err;
-      if (err && typeof err === "object" && "code" in err && err.code === "23505") {
+      if (pgError(err).code === "23505") {
         throw new CatalogError(`Ya existe un producto con el slug "${cleanSlug}"`, { cause: err });
       }
       throw err;
@@ -139,7 +148,7 @@ export async function updateProduct(
       return updated;
     } catch (err: unknown) {
       if (err instanceof CatalogError) throw err;
-      if (err && typeof err === "object" && "code" in err && err.code === "23505") {
+      if (pgError(err).code === "23505") {
         throw new CatalogError("Ya existe un producto con ese slug", { cause: err });
       }
       throw err;
@@ -286,7 +295,7 @@ export async function upsertVariant(
       return variant;
     } catch (err: unknown) {
       if (err instanceof CatalogError) throw err;
-      if (err && typeof err === "object" && "code" in err && err.code === "23505") {
+      if (pgError(err).code === "23505") {
         throw new CatalogError(`Ya existe una variante con el SKU "${cleanSku}"`, { cause: err });
       }
       throw err;
@@ -339,17 +348,13 @@ export async function adjustVariantStock(
       return { stockOnHand: Number(row?.adjust_stock ?? 0) };
     } catch (err: unknown) {
       if (err instanceof CatalogError) throw err;
-      const msg = (err as Error)?.message ?? String(err);
-      if (msg.includes("AJUSTE_INVALIDO") || msg.includes("stock resultante seria negativo")) {
+      if (pgError(err).message.includes("AJUSTE_INVALIDO")) {
         throw new CatalogError(
           "El ajuste de stock no es válido: el stock resultante sería negativo o menor a lo reservado",
           { cause: err },
         );
       }
-      if (msg.includes("El delta no puede ser cero")) {
-        throw new CatalogError("El ajuste de stock no puede ser cero", { cause: err });
-      }
-      throw new CatalogError(`Error al ajustar stock: ${msg}`, { cause: err });
+      throw err;
     }
   });
 }

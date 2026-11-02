@@ -291,7 +291,7 @@ describe.skipIf(!url)(
           caughtError = err;
         }
 
-        expect(caughtError).toBeInstanceOf(CatalogError);
+        expect((caughtError as CatalogError).message).toMatch(/stock resultante sería negativo/);
         expect((caughtError as CatalogError).cause).toBeDefined();
 
         const [inv] = await tx<{ stock_on_hand: number }[]>`
