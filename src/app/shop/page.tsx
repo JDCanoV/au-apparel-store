@@ -1,9 +1,11 @@
 import { eq } from "drizzle-orm";
 
 import { AddToCartButton } from "@/components/AddToCartButton";
+import { ReferencePrice } from "@/components/ReferencePrice";
 import { getDb } from "@/lib/db";
 import { inventory, products, variants } from "@/lib/db/schema";
 import { isDbConfigured } from "@/lib/env";
+import { getFxRates } from "@/lib/fx";
 import { formatAud } from "@/lib/money";
 
 // ISR corto: el precio/stock se refresca cada 30s; la validación final
@@ -36,6 +38,7 @@ export default async function ShopPage() {
   }
 
   const db = getDb();
+  const rates = await getFxRates();
   const rows: VariantRow[] = await db
     .select({
       productId: products.id,
@@ -76,6 +79,7 @@ export default async function ShopPage() {
       <div>
         <h1 className="text-2xl font-semibold tracking-tight">Shop</h1>
         <p className="text-sm text-neutral-500">Precios en AUD con GST incluido.</p>
+        <p className="text-xs text-neutral-500">Referencia aproximada. Se cobra en AUD.</p>
       </div>
 
       <div className="grid gap-4 sm:grid-cols-2">
@@ -107,6 +111,7 @@ export default async function ShopPage() {
                           </span>
                         )}
                       </p>
+                      <ReferencePrice cents={v.priceCents} rates={rates} />
                     </div>
                     <AddToCartButton variantId={v.variantId} disabled={soldOut} />
                   </li>
