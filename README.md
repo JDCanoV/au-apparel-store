@@ -41,6 +41,7 @@ Local services use ports `553xx` (API `55321`, Postgres `55322`, Studio `55323`)
 | `npm run build` / `npm start` | Production build and server |
 | `npm run typecheck` | TypeScript check (`tsc --noEmit`) |
 | `npm test` | Unit tests (Vitest) |
+| `npm run test:e2e` | E2E tests (Playwright; needs local Supabase running, not in CI yet) |
 | `npm run db:seed` | Load the sample catalog (idempotent) |
 | `npm run db:studio` | Drizzle Studio |
 | `npm run stripe:listen` | Forward Stripe webhooks to localhost |
