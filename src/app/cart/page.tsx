@@ -93,7 +93,7 @@ export default async function CartPage() {
 
         <div className="flex flex-col items-end gap-1 px-1">
           <p className="text-sm font-medium">
-            Total: <span className="font-semibold">{formatAud(subtotalCents)}</span>
+            Subtotal: <span className="font-semibold">{formatAud(subtotalCents)}</span>
           </p>
           <ReferencePrice cents={subtotalCents} rates={rates} />
           <p className="text-xs text-neutral-500">Referencia aproximada. Se cobra en AUD.</p>
