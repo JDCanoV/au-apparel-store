@@ -42,6 +42,12 @@ export default async function AdminPage() {
         >
           Pedidos
         </Link>
+        <Link
+          href="/admin/shipping"
+          className="text-sm font-medium text-neutral-900 underline hover:text-neutral-700"
+        >
+          Envíos
+        </Link>
       </nav>
     </div>
   );
