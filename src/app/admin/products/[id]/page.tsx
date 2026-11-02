@@ -10,9 +10,10 @@ import {
   VariantRow,
   type VariantItemData,
 } from "@/components/admin/ProductCatalogComponents";
+import { ProductImages } from "@/components/admin/ProductImages";
 import { requireAdmin } from "@/lib/auth/admin";
 import { getDb } from "@/lib/db";
-import { inventory, products, variants } from "@/lib/db/schema";
+import { inventory, productImages, products, variants } from "@/lib/db/schema";
 
 export const metadata = {
   title: "Detalle del Producto | Admin",
@@ -93,6 +94,18 @@ export default async function AdminProductDetailPage({
     .where(eq(variants.product_id, product.id))
     .orderBy(variants.position, variants.created_at);
 
+  const imageRows = await db
+    .select({
+      id: productImages.id,
+      productId: productImages.product_id,
+      storagePath: productImages.storage_path,
+      altText: productImages.alt_text,
+      position: productImages.position,
+    })
+    .from(productImages)
+    .where(eq(productImages.product_id, product.id))
+    .orderBy(productImages.position, productImages.created_at);
+
   return (
     <div className="space-y-8">
       {/* Encabezado y navegación */}
@@ -144,6 +157,9 @@ export default async function AdminProductDetailPage({
 
       {/* Estado del producto */}
       <ProductStatusActions productId={product.id} status={product.status} />
+
+      {/* Fotos del producto */}
+      <ProductImages productId={product.id} images={imageRows} />
 
       {/* Variantes e inventario */}
       <div className="space-y-4">
