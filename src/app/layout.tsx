@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 
 import "./globals.css";
-import { isDbConfigured, isStripeConfigured } from "@/lib/env";
+import { isDbConfigured } from "@/lib/env";
 
 export const metadata: Metadata = {
   title: { default: "AU Apparel", template: "%s | AU Apparel" },
@@ -15,7 +15,6 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   const dbReady = isDbConfigured;
-  const stripeReady = isStripeConfigured;
 
   return (
     <html lang="en-AU">
@@ -48,9 +47,6 @@ export default function RootLayout({
                 DATABASE_URL sin configurar: copiá <code>.env.example</code> a{" "}
                 <code>.env.local</code> para activar catálogo y checkout.
               </p>
-            )}
-            {!stripeReady && (
-              <p className="text-amber-600">STRIPE_SECRET_KEY sin configurar: el checkout está inactivo.</p>
             )}
             {/* TODO(australia): renderizar desde store_settings (legal_name, abn) */}
             <p>
