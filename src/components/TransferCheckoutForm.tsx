@@ -1,12 +1,17 @@
 "use client";
 
-import { useActionState, useMemo, useState } from "react";
+import { useActionState, useId, useMemo, useState } from "react";
 import { useFormStatus } from "react-dom";
 
 import {
   placeTransferOrder,
   type TransferCheckoutState,
 } from "@/actions/transfer-checkout";
+import { ReferencePrice } from "@/components/ReferencePrice";
+import type { FxRates } from "@/lib/fx";
+import { checkoutMessages, type CheckoutMessages } from "@/lib/i18n/messages/checkout";
+import { format } from "@/lib/i18n/format";
+import { DEFAULT_LOCALE, type Locale } from "@/lib/i18n/config";
 import { calcOrderTotals, formatAud, type ShippingMethod } from "@/lib/money";
 import { resolveShippingZone, shippingConfigFromZone } from "@/lib/shipping";
 
@@ -24,25 +29,34 @@ export interface PublicShippingZone {
 export interface TransferCheckoutFormProps {
   zones: PublicShippingZone[];
   subtotalCents: number;
+  rates?: FxRates | null;
+  t?: CheckoutMessages;
+  locale?: Locale;
 }
 
-const COMMON_COUNTRIES = [
-  { code: "AU", name: "Australia" },
-  { code: "NZ", name: "Nueva Zelanda" },
-  { code: "US", name: "Estados Unidos" },
-  { code: "GB", name: "Reino Unido" },
-  { code: "CA", name: "Canadá" },
-  { code: "SG", name: "Singapur" },
-  { code: "JP", name: "Japón" },
-  { code: "DE", name: "Alemania" },
-  { code: "ES", name: "España" },
-  { code: "AR", name: "Argentina" },
-  { code: "CL", name: "Chile" },
-  { code: "CO", name: "Colombia" },
-  { code: "MX", name: "México" },
-];
+const COMMON_COUNTRY_CODES = [
+  "AU",
+  "NZ",
+  "US",
+  "GB",
+  "CA",
+  "SG",
+  "JP",
+  "DE",
+  "ES",
+  "AR",
+  "CL",
+  "CO",
+  "MX",
+] as const;
 
-function SubmitButton({ isPending }: { isPending: boolean }) {
+function SubmitButton({
+  isPending,
+  t,
+}: {
+  isPending: boolean;
+  t: CheckoutMessages;
+}) {
   const { pending } = useFormStatus();
   const disabled = isPending || pending;
 
@@ -50,27 +64,10 @@ function SubmitButton({ isPending }: { isPending: boolean }) {
     <button
       type="submit"
       disabled={disabled}
-      className="w-full rounded bg-neutral-900 px-4 py-2.5 text-sm font-medium text-white transition hover:bg-neutral-800 disabled:cursor-not-allowed disabled:opacity-50"
+      className="w-full rounded-md bg-brand py-3 px-4 text-sm font-medium text-white transition hover:bg-brand-hover disabled:cursor-not-allowed disabled:opacity-50"
     >
-      {disabled ? "Confirmando pedido..." : "Confirmar pedido por transferencia"}
+      {disabled ? t.submit.pending : t.submit.idle}
     </button>
-  );
-}
-
-function Row({
-  label,
-  value,
-  strong = false,
-}: {
-  label: string;
-  value: string;
-  strong?: boolean;
-}) {
-  return (
-    <div className="flex justify-between">
-      <span className={strong ? "font-medium" : "text-neutral-600"}>{label}</span>
-      <span className={strong ? "font-semibold" : ""}>{value}</span>
-    </div>
   );
 }
 
@@ -79,7 +76,11 @@ const initialState: TransferCheckoutState = {};
 export function TransferCheckoutForm({
   zones,
   subtotalCents,
+  rates = null,
+  t = checkoutMessages[DEFAULT_LOCALE],
+  locale = DEFAULT_LOCALE,
 }: TransferCheckoutFormProps) {
+  const formUid = useId();
   const [state, formAction, isPending] = useActionState(
     placeTransferOrder,
     initialState,
@@ -140,352 +141,599 @@ export function TransferCheckoutForm({
     }
   };
 
-  const handleInputChange = (
-    e: React.ChangeEvent<HTMLInputElement>,
-  ) => {
+  const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const { name, value } = e.target;
     setFormValues((prev) => ({ ...prev, [name]: value }));
   };
 
   return (
-    <div className="grid gap-8 md:grid-cols-2">
+    <div className="space-y-6">
+      {/* Resumen del pedido interactivo */}
+      <aside className="rounded-lg border border-line bg-surface/50 p-5 sm:p-6 text-sm">
+        <h2 className="text-xs font-semibold uppercase tracking-widest text-ink mb-4">
+          {t.sections.summary}
+        </h2>
+        <div className="space-y-2.5">
+          <div className="flex justify-between text-muted">
+            <span>{t.summary.subtotal}</span>
+            <span className="font-medium text-ink">
+              {formatAud(totals.subtotalCents)}
+            </span>
+          </div>
+
+          {rates && (
+            <div className="flex justify-end text-xs text-muted">
+              <ReferencePrice cents={totals.subtotalCents} rates={rates} />
+            </div>
+          )}
+
+          <div className="flex justify-between text-muted">
+            <span>{t.summary.shipping}</span>
+            <span className="font-medium text-ink">
+              {totals.shippingCents === 0
+                ? t.summary.free
+                : formatAud(totals.shippingCents)}
+            </span>
+          </div>
+
+          <div className="border-t border-line pt-3 flex justify-between font-medium text-ink">
+            <span>{t.summary.total}</span>
+            <span className="font-semibold text-base">
+              {formatAud(totals.grandTotalCents)}
+            </span>
+          </div>
+
+          <p className="text-right text-xs text-muted">
+            {format(t.summary.gstIncluded, {
+              gst: formatAud(totals.gstTotalCents),
+            })}
+          </p>
+          <p className="text-right text-[11px] text-muted">
+            {t.summary.approximateReference}
+          </p>
+        </div>
+      </aside>
+
+      {/* Formulario de Checkout */}
       <form
         action={formAction}
-        className="space-y-5 rounded border border-neutral-200 bg-white p-6 text-sm"
+        className="space-y-6 rounded-lg border border-line bg-white p-5 sm:p-6 text-sm shadow-xs"
+        noValidate
       >
         {state?.error && (
           <div
             role="alert"
-            className="rounded border border-red-200 bg-red-50 p-4 text-sm text-red-700"
+            className="rounded-md border border-red-200 bg-red-50 p-4 text-sm font-medium text-red-700"
           >
             {state.error}
           </div>
         )}
 
-        <div>
-          <h2 className="text-base font-semibold text-neutral-900">Datos de contacto</h2>
-          <p className="text-xs text-neutral-500">
-            Te enviaremos los detalles del pedido y la confirmación a este contacto.
-          </p>
+        {/* Sección: Contacto */}
+        <div className="space-y-4">
+          <div className="border-b border-line pb-2">
+            <h3 className="text-xs font-semibold uppercase tracking-widest text-ink">
+              {t.sections.contact}
+            </h3>
+          </div>
+
+          <div>
+            <label
+              htmlFor={`${formUid}-customer_name`}
+              className="block text-xs font-medium uppercase tracking-wider text-ink mb-1.5"
+            >
+              {t.fields.customerName}
+            </label>
+            <input
+              id={`${formUid}-customer_name`}
+              type="text"
+              name="customer_name"
+              value={formValues.customer_name}
+              onChange={handleInputChange}
+              placeholder={t.fields.customerNamePlaceholder}
+              aria-invalid={Boolean(state?.fieldErrors?.customer_name)}
+              aria-describedby={
+                state?.fieldErrors?.customer_name
+                  ? `${formUid}-customer_name-error`
+                  : undefined
+              }
+              className={`w-full rounded-md border py-3 px-3.5 text-sm text-ink placeholder:text-muted/60 transition focus:outline-none focus:ring-1 focus:ring-brand ${
+                state?.fieldErrors?.customer_name ? "border-red-500" : "border-line"
+              }`}
+            />
+            {state?.fieldErrors?.customer_name && (
+              <p
+                id={`${formUid}-customer_name-error`}
+                className="mt-1 text-xs font-medium text-red-600"
+                role="alert"
+              >
+                {state.fieldErrors.customer_name}
+              </p>
+            )}
+          </div>
+
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <div>
+              <label
+                htmlFor={`${formUid}-email`}
+                className="block text-xs font-medium uppercase tracking-wider text-ink mb-1.5"
+              >
+                {t.fields.email}
+              </label>
+              <input
+                id={`${formUid}-email`}
+                type="email"
+                name="email"
+                value={formValues.email}
+                onChange={handleInputChange}
+                placeholder={t.fields.emailPlaceholder}
+                aria-invalid={Boolean(state?.fieldErrors?.email)}
+                aria-describedby={
+                  state?.fieldErrors?.email
+                    ? `${formUid}-email-error`
+                    : undefined
+                }
+                className={`w-full rounded-md border py-3 px-3.5 text-sm text-ink placeholder:text-muted/60 transition focus:outline-none focus:ring-1 focus:ring-brand ${
+                  state?.fieldErrors?.email ? "border-red-500" : "border-line"
+                }`}
+              />
+              {state?.fieldErrors?.email && (
+                <p
+                  id={`${formUid}-email-error`}
+                  className="mt-1 text-xs font-medium text-red-600"
+                  role="alert"
+                >
+                  {state.fieldErrors.email}
+                </p>
+              )}
+            </div>
+
+            <div>
+              <label
+                htmlFor={`${formUid}-whatsapp`}
+                className="block text-xs font-medium uppercase tracking-wider text-ink mb-1.5"
+              >
+                {t.fields.whatsapp}
+              </label>
+              <input
+                id={`${formUid}-whatsapp`}
+                type="tel"
+                name="whatsapp"
+                value={formValues.whatsapp}
+                onChange={handleInputChange}
+                placeholder={t.fields.whatsappPlaceholder}
+                aria-invalid={Boolean(state?.fieldErrors?.whatsapp)}
+                aria-describedby={
+                  state?.fieldErrors?.whatsapp
+                    ? `${formUid}-whatsapp-error`
+                    : `${formUid}-whatsapp-help`
+                }
+                className={`w-full rounded-md border py-3 px-3.5 text-sm text-ink placeholder:text-muted/60 transition focus:outline-none focus:ring-1 focus:ring-brand ${
+                  state?.fieldErrors?.whatsapp ? "border-red-500" : "border-line"
+                }`}
+              />
+              <span
+                id={`${formUid}-whatsapp-help`}
+                className="mt-1 block text-xs text-muted"
+              >
+                {t.fields.whatsappHelp}
+              </span>
+              {state?.fieldErrors?.whatsapp && (
+                <p
+                  id={`${formUid}-whatsapp-error`}
+                  className="mt-1 text-xs font-medium text-red-600"
+                  role="alert"
+                >
+                  {state.fieldErrors.whatsapp}
+                </p>
+              )}
+            </div>
+          </div>
         </div>
 
-        <label className="block">
-          <span className="font-medium text-neutral-700">Nombre completo</span>
-          <input
-            type="text"
-            name="customer_name"
-            value={formValues.customer_name}
-            onChange={handleInputChange}
-            placeholder="Juan Pérez"
-            className={`mt-1 w-full rounded border px-3 py-2 text-sm ${
-              state?.fieldErrors?.customer_name
-                ? "border-red-500"
-                : "border-neutral-300"
-            }`}
-          />
-          {state?.fieldErrors?.customer_name && (
-            <p className="mt-1 text-xs font-medium text-red-600">
-              {state.fieldErrors.customer_name}
-            </p>
-          )}
-        </label>
+        {/* Sección: Dirección de Envío */}
+        <div className="space-y-4 pt-2">
+          <div className="border-b border-line pb-2">
+            <h3 className="text-xs font-semibold uppercase tracking-widest text-ink">
+              {t.sections.shipping}
+            </h3>
+          </div>
 
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          <label className="block">
-            <span className="font-medium text-neutral-700">Email</span>
-            <input
-              type="email"
-              name="email"
-              value={formValues.email}
-              onChange={handleInputChange}
-              placeholder="juan@ejemplo.com.au"
-              className={`mt-1 w-full rounded border px-3 py-2 text-sm ${
-                state?.fieldErrors?.email ? "border-red-500" : "border-neutral-300"
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <div>
+              <label
+                htmlFor={`${formUid}-first_name`}
+                className="block text-xs font-medium uppercase tracking-wider text-ink mb-1.5"
+              >
+                {t.fields.firstName}
+              </label>
+              <input
+                id={`${formUid}-first_name`}
+                type="text"
+                name="first_name"
+                value={formValues.first_name}
+                onChange={handleInputChange}
+                placeholder={t.fields.firstNamePlaceholder}
+                aria-invalid={Boolean(state?.fieldErrors?.first_name)}
+                aria-describedby={
+                  state?.fieldErrors?.first_name
+                    ? `${formUid}-first_name-error`
+                    : undefined
+                }
+                className={`w-full rounded-md border py-3 px-3.5 text-sm text-ink placeholder:text-muted/60 transition focus:outline-none focus:ring-1 focus:ring-brand ${
+                  state?.fieldErrors?.first_name ? "border-red-500" : "border-line"
+                }`}
+              />
+              {state?.fieldErrors?.first_name && (
+                <p
+                  id={`${formUid}-first_name-error`}
+                  className="mt-1 text-xs font-medium text-red-600"
+                  role="alert"
+                >
+                  {state.fieldErrors.first_name}
+                </p>
+              )}
+            </div>
+
+            <div>
+              <label
+                htmlFor={`${formUid}-last_name`}
+                className="block text-xs font-medium uppercase tracking-wider text-ink mb-1.5"
+              >
+                {t.fields.lastName}
+              </label>
+              <input
+                id={`${formUid}-last_name`}
+                type="text"
+                name="last_name"
+                value={formValues.last_name}
+                onChange={handleInputChange}
+                placeholder={t.fields.lastNamePlaceholder}
+                aria-invalid={Boolean(state?.fieldErrors?.last_name)}
+                aria-describedby={
+                  state?.fieldErrors?.last_name
+                    ? `${formUid}-last_name-error`
+                    : undefined
+                }
+                className={`w-full rounded-md border py-3 px-3.5 text-sm text-ink placeholder:text-muted/60 transition focus:outline-none focus:ring-1 focus:ring-brand ${
+                  state?.fieldErrors?.last_name ? "border-red-500" : "border-line"
+                }`}
+              />
+              {state?.fieldErrors?.last_name && (
+                <p
+                  id={`${formUid}-last_name-error`}
+                  className="mt-1 text-xs font-medium text-red-600"
+                  role="alert"
+                >
+                  {state.fieldErrors.last_name}
+                </p>
+              )}
+            </div>
+          </div>
+
+          <div>
+            <label
+              htmlFor={`${formUid}-country`}
+              className="block text-xs font-medium uppercase tracking-wider text-ink mb-1.5"
+            >
+              {t.fields.country}
+            </label>
+            <select
+              id={`${formUid}-country`}
+              name="country"
+              value={country}
+              onChange={handleCountryChange}
+              aria-invalid={Boolean(state?.fieldErrors?.country)}
+              aria-describedby={
+                state?.fieldErrors?.country ? `${formUid}-country-error` : undefined
+              }
+              className={`w-full rounded-md border bg-white py-3 px-3.5 text-sm text-ink transition focus:outline-none focus:ring-1 focus:ring-brand ${
+                state?.fieldErrors?.country ? "border-red-500" : "border-line"
               }`}
-            />
-            {state?.fieldErrors?.email && (
-              <p className="mt-1 text-xs font-medium text-red-600">
-                {state.fieldErrors.email}
+            >
+              {COMMON_COUNTRY_CODES.map((code) => {
+                const countryName = t.countries[code] ?? code;
+                return (
+                  <option key={code} value={code}>
+                    {countryName} ({code})
+                  </option>
+                );
+              })}
+            </select>
+            {state?.fieldErrors?.country && (
+              <p
+                id={`${formUid}-country-error`}
+                className="mt-1 text-xs font-medium text-red-600"
+                role="alert"
+              >
+                {state.fieldErrors.country}
               </p>
             )}
-          </label>
+          </div>
 
-          <label className="block">
-            <span className="font-medium text-neutral-700">WhatsApp</span>
+          <div>
+            <label
+              htmlFor={`${formUid}-line1`}
+              className="block text-xs font-medium uppercase tracking-wider text-ink mb-1.5"
+            >
+              {t.fields.addressLine1}
+            </label>
             <input
-              type="tel"
-              name="whatsapp"
-              value={formValues.whatsapp}
+              id={`${formUid}-line1`}
+              type="text"
+              name="line1"
+              value={formValues.line1}
               onChange={handleInputChange}
-              placeholder="+61412345678"
-              className={`mt-1 w-full rounded border px-3 py-2 text-sm ${
-                state?.fieldErrors?.whatsapp ? "border-red-500" : "border-neutral-300"
+              placeholder={t.fields.addressLine1Placeholder}
+              aria-invalid={Boolean(state?.fieldErrors?.line1)}
+              aria-describedby={
+                state?.fieldErrors?.line1 ? `${formUid}-line1-error` : undefined
+              }
+              className={`w-full rounded-md border py-3 px-3.5 text-sm text-ink placeholder:text-muted/60 transition focus:outline-none focus:ring-1 focus:ring-brand ${
+                state?.fieldErrors?.line1 ? "border-red-500" : "border-line"
               }`}
             />
-            <span className="block text-xs text-neutral-500 mt-0.5">
-              Formato E.164 (ej: +61412345678)
-            </span>
-            {state?.fieldErrors?.whatsapp && (
-              <p className="mt-1 text-xs font-medium text-red-600">
-                {state.fieldErrors.whatsapp}
+            {state?.fieldErrors?.line1 && (
+              <p
+                id={`${formUid}-line1-error`}
+                className="mt-1 text-xs font-medium text-red-600"
+                role="alert"
+              >
+                {state.fieldErrors.line1}
               </p>
             )}
-          </label>
+          </div>
+
+          <div>
+            <label
+              htmlFor={`${formUid}-line2`}
+              className="block text-xs font-medium uppercase tracking-wider text-ink mb-1.5"
+            >
+              {t.fields.addressLine2}
+            </label>
+            <input
+              id={`${formUid}-line2`}
+              type="text"
+              name="line2"
+              value={formValues.line2}
+              onChange={handleInputChange}
+              placeholder={t.fields.addressLine2Placeholder}
+              aria-invalid={Boolean(state?.fieldErrors?.line2)}
+              aria-describedby={
+                state?.fieldErrors?.line2 ? `${formUid}-line2-error` : undefined
+              }
+              className={`w-full rounded-md border py-3 px-3.5 text-sm text-ink placeholder:text-muted/60 transition focus:outline-none focus:ring-1 focus:ring-brand ${
+                state?.fieldErrors?.line2 ? "border-red-500" : "border-line"
+              }`}
+            />
+            {state?.fieldErrors?.line2 && (
+              <p
+                id={`${formUid}-line2-error`}
+                className="mt-1 text-xs font-medium text-red-600"
+                role="alert"
+              >
+                {state.fieldErrors.line2}
+              </p>
+            )}
+          </div>
+
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <div>
+              <label
+                htmlFor={`${formUid}-suburb`}
+                className="block text-xs font-medium uppercase tracking-wider text-ink mb-1.5"
+              >
+                {t.fields.suburb}
+              </label>
+              <input
+                id={`${formUid}-suburb`}
+                type="text"
+                name="suburb"
+                value={formValues.suburb}
+                onChange={handleInputChange}
+                placeholder={t.fields.suburbPlaceholder}
+                aria-invalid={Boolean(state?.fieldErrors?.suburb)}
+                aria-describedby={
+                  state?.fieldErrors?.suburb ? `${formUid}-suburb-error` : undefined
+                }
+                className={`w-full rounded-md border py-3 px-3.5 text-sm text-ink placeholder:text-muted/60 transition focus:outline-none focus:ring-1 focus:ring-brand ${
+                  state?.fieldErrors?.suburb ? "border-red-500" : "border-line"
+                }`}
+              />
+              {state?.fieldErrors?.suburb && (
+                <p
+                  id={`${formUid}-suburb-error`}
+                  className="mt-1 text-xs font-medium text-red-600"
+                  role="alert"
+                >
+                  {state.fieldErrors.suburb}
+                </p>
+              )}
+            </div>
+
+            <div>
+              <label
+                htmlFor={`${formUid}-city`}
+                className="block text-xs font-medium uppercase tracking-wider text-ink mb-1.5"
+              >
+                {t.fields.city}
+              </label>
+              <input
+                id={`${formUid}-city`}
+                type="text"
+                name="city"
+                value={formValues.city}
+                onChange={handleInputChange}
+                placeholder={t.fields.cityPlaceholder}
+                aria-invalid={Boolean(state?.fieldErrors?.city)}
+                aria-describedby={
+                  state?.fieldErrors?.city ? `${formUid}-city-error` : undefined
+                }
+                className={`w-full rounded-md border py-3 px-3.5 text-sm text-ink placeholder:text-muted/60 transition focus:outline-none focus:ring-1 focus:ring-brand ${
+                  state?.fieldErrors?.city ? "border-red-500" : "border-line"
+                }`}
+              />
+              {state?.fieldErrors?.city && (
+                <p
+                  id={`${formUid}-city-error`}
+                  className="mt-1 text-xs font-medium text-red-600"
+                  role="alert"
+                >
+                  {state.fieldErrors.city}
+                </p>
+              )}
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <div>
+              <label
+                htmlFor={`${formUid}-state`}
+                className="block text-xs font-medium uppercase tracking-wider text-ink mb-1.5"
+              >
+                {t.fields.state}
+              </label>
+              <input
+                id={`${formUid}-state`}
+                type="text"
+                name="state"
+                value={formValues.state}
+                onChange={handleInputChange}
+                placeholder={t.fields.statePlaceholder}
+                aria-invalid={Boolean(state?.fieldErrors?.state)}
+                aria-describedby={
+                  state?.fieldErrors?.state
+                    ? `${formUid}-state-error`
+                    : `${formUid}-state-help`
+                }
+                className={`w-full rounded-md border py-3 px-3.5 text-sm text-ink placeholder:text-muted/60 transition focus:outline-none focus:ring-1 focus:ring-brand ${
+                  state?.fieldErrors?.state ? "border-red-500" : "border-line"
+                }`}
+              />
+              <span id={`${formUid}-state-help`} className="mt-1 block text-xs text-muted">
+                {t.fields.stateHelp}
+              </span>
+              {state?.fieldErrors?.state && (
+                <p
+                  id={`${formUid}-state-error`}
+                  className="mt-1 text-xs font-medium text-red-600"
+                  role="alert"
+                >
+                  {state.fieldErrors.state}
+                </p>
+              )}
+            </div>
+
+            <div>
+              <label
+                htmlFor={`${formUid}-postcode`}
+                className="block text-xs font-medium uppercase tracking-wider text-ink mb-1.5"
+              >
+                {t.fields.postcode}
+              </label>
+              <input
+                id={`${formUid}-postcode`}
+                type="text"
+                name="postcode"
+                value={formValues.postcode}
+                onChange={handleInputChange}
+                placeholder={t.fields.postcodePlaceholder}
+                aria-invalid={Boolean(state?.fieldErrors?.postcode)}
+                aria-describedby={
+                  state?.fieldErrors?.postcode
+                    ? `${formUid}-postcode-error`
+                    : `${formUid}-postcode-help`
+                }
+                className={`w-full rounded-md border py-3 px-3.5 text-sm text-ink placeholder:text-muted/60 transition focus:outline-none focus:ring-1 focus:ring-brand ${
+                  state?.fieldErrors?.postcode ? "border-red-500" : "border-line"
+                }`}
+              />
+              <span
+                id={`${formUid}-postcode-help`}
+                className="mt-1 block text-xs text-muted"
+              >
+                {t.fields.postcodeHelp}
+              </span>
+              {state?.fieldErrors?.postcode && (
+                <p
+                  id={`${formUid}-postcode-error`}
+                  className="mt-1 text-xs font-medium text-red-600"
+                  role="alert"
+                >
+                  {state.fieldErrors.postcode}
+                </p>
+              )}
+            </div>
+          </div>
         </div>
 
-        <div className="border-t border-neutral-200 pt-4">
-          <h2 className="text-base font-semibold text-neutral-900">Dirección de envío</h2>
-        </div>
+        {/* Sección: Método de Envío */}
+        <fieldset className="space-y-3 pt-2">
+          <legend className="border-b border-line pb-2 text-xs font-semibold uppercase tracking-widest text-ink w-full">
+            {t.sections.shippingMethod}
+          </legend>
 
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          <label className="block">
-            <span className="font-medium text-neutral-700">Nombre</span>
-            <input
-              type="text"
-              name="first_name"
-              value={formValues.first_name}
-              onChange={handleInputChange}
-              placeholder="Juan"
-              className={`mt-1 w-full rounded border px-3 py-2 text-sm ${
-                state?.fieldErrors?.first_name ? "border-red-500" : "border-neutral-300"
-              }`}
-            />
-            {state?.fieldErrors?.first_name && (
-              <p className="mt-1 text-xs font-medium text-red-600">
-                {state.fieldErrors.first_name}
-              </p>
-            )}
-          </label>
-
-          <label className="block">
-            <span className="font-medium text-neutral-700">Apellido</span>
-            <input
-              type="text"
-              name="last_name"
-              value={formValues.last_name}
-              onChange={handleInputChange}
-              placeholder="Pérez"
-              className={`mt-1 w-full rounded border px-3 py-2 text-sm ${
-                state?.fieldErrors?.last_name ? "border-red-500" : "border-neutral-300"
-              }`}
-            />
-            {state?.fieldErrors?.last_name && (
-              <p className="mt-1 text-xs font-medium text-red-600">
-                {state.fieldErrors.last_name}
-              </p>
-            )}
-          </label>
-        </div>
-
-        <label className="block">
-          <span className="font-medium text-neutral-700">País</span>
-          <select
-            name="country"
-            value={country}
-            onChange={handleCountryChange}
-            className={`mt-1 w-full rounded border bg-white px-3 py-2 text-sm ${
-              state?.fieldErrors?.country ? "border-red-500" : "border-neutral-300"
-            }`}
-          >
-            {COMMON_COUNTRIES.map((c) => (
-              <option key={c.code} value={c.code}>
-                {c.name} ({c.code})
-              </option>
-            ))}
-          </select>
-          {state?.fieldErrors?.country && (
-            <p className="mt-1 text-xs font-medium text-red-600">
-              {state.fieldErrors.country}
-            </p>
-          )}
-        </label>
-
-        <label className="block">
-          <span className="font-medium text-neutral-700">Dirección (calle y número)</span>
-          <input
-            type="text"
-            name="line1"
-            value={formValues.line1}
-            onChange={handleInputChange}
-            placeholder="123 George St"
-            className={`mt-1 w-full rounded border px-3 py-2 text-sm ${
-              state?.fieldErrors?.line1 ? "border-red-500" : "border-neutral-300"
-            }`}
-          />
-          {state?.fieldErrors?.line1 && (
-            <p className="mt-1 text-xs font-medium text-red-600">
-              {state.fieldErrors.line1}
-            </p>
-          )}
-        </label>
-
-        <label className="block">
-          <span className="font-medium text-neutral-700">
-            Departamento / Unidad (opcional)
-          </span>
-          <input
-            type="text"
-            name="line2"
-            value={formValues.line2}
-            onChange={handleInputChange}
-            placeholder="Apt 4B"
-            className={`mt-1 w-full rounded border px-3 py-2 text-sm ${
-              state?.fieldErrors?.line2 ? "border-red-500" : "border-neutral-300"
-            }`}
-          />
-          {state?.fieldErrors?.line2 && (
-            <p className="mt-1 text-xs font-medium text-red-600">
-              {state.fieldErrors.line2}
-            </p>
-          )}
-        </label>
-
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          <label className="block">
-            <span className="font-medium text-neutral-700">Suburbio</span>
-            <input
-              type="text"
-              name="suburb"
-              value={formValues.suburb}
-              onChange={handleInputChange}
-              placeholder="Manly"
-              className={`mt-1 w-full rounded border px-3 py-2 text-sm ${
-                state?.fieldErrors?.suburb ? "border-red-500" : "border-neutral-300"
-              }`}
-            />
-            {state?.fieldErrors?.suburb && (
-              <p className="mt-1 text-xs font-medium text-red-600">
-                {state.fieldErrors.suburb}
-              </p>
-            )}
-          </label>
-
-          <label className="block">
-            <span className="font-medium text-neutral-700">Ciudad</span>
-            <input
-              type="text"
-              name="city"
-              value={formValues.city}
-              onChange={handleInputChange}
-              placeholder="Sydney"
-              className={`mt-1 w-full rounded border px-3 py-2 text-sm ${
-                state?.fieldErrors?.city ? "border-red-500" : "border-neutral-300"
-              }`}
-            />
-            {state?.fieldErrors?.city && (
-              <p className="mt-1 text-xs font-medium text-red-600">
-                {state.fieldErrors.city}
-              </p>
-            )}
-          </label>
-        </div>
-
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          <label className="block">
-            <span className="font-medium text-neutral-700">Estado / Provincia</span>
-            <input
-              type="text"
-              name="state"
-              value={formValues.state}
-              onChange={handleInputChange}
-              placeholder="NSW, VIC, etc."
-              className={`mt-1 w-full rounded border px-3 py-2 text-sm ${
-                state?.fieldErrors?.state ? "border-red-500" : "border-neutral-300"
-              }`}
-            />
-            <span className="block text-xs text-neutral-500 mt-0.5">
-              Para AU: NSW, VIC, QLD, WA, SA, TAS, ACT, NT
-            </span>
-            {state?.fieldErrors?.state && (
-              <p className="mt-1 text-xs font-medium text-red-600">
-                {state.fieldErrors.state}
-              </p>
-            )}
-          </label>
-
-          <label className="block">
-            <span className="font-medium text-neutral-700">Código postal</span>
-            <input
-              type="text"
-              name="postcode"
-              value={formValues.postcode}
-              onChange={handleInputChange}
-              placeholder="2000"
-              className={`mt-1 w-full rounded border px-3 py-2 text-sm ${
-                state?.fieldErrors?.postcode ? "border-red-500" : "border-neutral-300"
-              }`}
-            />
-            <span className="block text-xs text-neutral-500 mt-0.5">
-              4 dígitos para Australia
-            </span>
-            {state?.fieldErrors?.postcode && (
-              <p className="mt-1 text-xs font-medium text-red-600">
-                {state.fieldErrors.postcode}
-              </p>
-            )}
-          </label>
-        </div>
-
-        <fieldset className="space-y-2 border-t border-neutral-200 pt-4 text-sm">
-          <legend className="font-semibold text-neutral-900">Método de envío</legend>
-          <label className="flex items-center gap-2">
+          <label className="flex items-center gap-3 py-1 cursor-pointer min-h-[44px]">
             <input
               type="radio"
               name="shipping_method"
               value="standard"
               checked={effectiveShippingMethod === "standard"}
               onChange={() => setShippingMethod("standard")}
+              className="accent-brand h-4 w-4"
             />
-            Standard (2-6 días hábiles) —{" "}
-            {totals.shippingCents === 0
-              ? "gratis"
-              : formatAud(shippingConfig.standardCents)}
+            <span className="text-sm text-ink">
+              {t.shipping.standard} —{" "}
+              <span className="font-medium">
+                {totals.shippingCents === 0
+                  ? t.shipping.free
+                  : formatAud(shippingConfig.standardCents)}
+              </span>
+            </span>
           </label>
+
           {expressAvailable && (
-            <label className="flex items-center gap-2">
+            <label className="flex items-center gap-3 py-1 cursor-pointer min-h-[44px]">
               <input
                 type="radio"
                 name="shipping_method"
                 value="express"
                 checked={effectiveShippingMethod === "express"}
                 onChange={() => setShippingMethod("express")}
+                className="accent-brand h-4 w-4"
               />
-              Express Post (1-2 días hábiles) — {formatAud(shippingConfig.expressCents)}
+              <span className="text-sm text-ink">
+                {t.shipping.express} —{" "}
+                <span className="font-medium">
+                  {formatAud(shippingConfig.expressCents)}
+                </span>
+              </span>
             </label>
           )}
+
           {state?.fieldErrors?.shipping_method && (
-            <p className="mt-1 text-xs font-medium text-red-600">
+            <p className="mt-1 text-xs font-medium text-red-600" role="alert">
               {state.fieldErrors.shipping_method}
             </p>
           )}
-          <p className="text-xs text-neutral-500">
+
+          <p className="text-xs text-muted leading-relaxed">
             {shippingConfig.freeThresholdCents < Number.MAX_SAFE_INTEGER
-              ? `Envío gratis desde ${formatAud(shippingConfig.freeThresholdCents)} en compras para Australia. Para otros países aplica tarifa internacional.`
-              : "Tarifa plana internacional. Envío express no disponible para este destino."}
+              ? format(t.shipping.freeThresholdNotice, {
+                  threshold: formatAud(shippingConfig.freeThresholdCents),
+                })
+              : t.shipping.restOfWorldNotice}
           </p>
         </fieldset>
 
-        <SubmitButton isPending={isPending} />
-
-        <p className="text-xs text-neutral-500">
-          Al confirmar el pedido reservamos el stock por 24 horas y te mostramos los datos bancarios para realizar la transferencia en AUD.
-        </p>
-      </form>
-
-      <aside className="h-fit space-y-3 rounded border border-neutral-200 bg-white p-6 text-sm">
-        <h2 className="text-base font-semibold text-neutral-900">Resumen</h2>
-        <Row label="Subtotal" value={formatAud(totals.subtotalCents)} />
-        <Row
-          label="Envío estimado"
-          value={totals.shippingCents === 0 ? "Gratis" : formatAud(totals.shippingCents)}
-        />
-        <div className="border-t border-neutral-200 pt-3">
-          <Row label="Total estimado" value={formatAud(totals.grandTotalCents)} strong />
-          <p className="mt-1 text-xs text-neutral-500">
-            Incluye {formatAud(totals.gstTotalCents)} de GST (10%)
+        {/* Botón de confirmación */}
+        <div className="pt-2 space-y-3">
+          <SubmitButton isPending={isPending} t={t} />
+          <p className="text-xs text-muted text-center leading-relaxed">
+            {t.submit.notice}
           </p>
         </div>
-      </aside>
+      </form>
     </div>
   );
 }

@@ -1,9 +1,13 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { and, eq } from "drizzle-orm";
 
 import { getDb } from "@/lib/db";
 import { orderAddresses, orderItems, orders, storeSettings } from "@/lib/db/schema";
+import type { Locale } from "@/lib/i18n/config";
+import { orderMessages, type OrderMessages } from "@/lib/i18n/messages/order";
+import { format, getLocale } from "@/lib/i18n/server";
 import { formatAud } from "@/lib/money";
 import { buildWhatsAppLink } from "@/lib/whatsapp";
 
@@ -12,29 +16,74 @@ export const dynamic = "force-dynamic";
 const UUID_REGEX =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
-function statusLabel(status: string) {
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ id: string }>;
+}): Promise<Metadata> {
+  const { id } = await params;
+  const locale = await getLocale();
+  const t = orderMessages[locale];
+  if (!id || !UUID_REGEX.test(id)) {
+    return { title: locale === "es" ? "Pedido" : "Order" };
+  }
+  const db = getDb();
+  const [order] = await db
+    .select({ order_ref: orders.order_ref })
+    .from(orders)
+    .where(eq(orders.id, id))
+    .limit(1);
+
+  return {
+    title: format(t.metaTitle, {
+      orderRef: order?.order_ref ?? id.slice(0, 8),
+    }),
+  };
+}
+
+function statusInfo(status: string, statusDict: OrderMessages["status"]) {
   switch (status) {
     case "pending":
-      return { text: "Pendiente de pago", color: "bg-amber-100 text-amber-800 border-amber-300" };
+      return {
+        text: statusDict.pending,
+        color: "bg-amber-50 text-amber-800 border-amber-200",
+      };
     case "paid":
-      return { text: "Pagado", color: "bg-emerald-100 text-emerald-800 border-emerald-300" };
+      return {
+        text: statusDict.paid,
+        color: "bg-emerald-50 text-emerald-800 border-emerald-200",
+      };
     case "cancelled":
-      return { text: "Cancelado / Vencido", color: "bg-red-100 text-red-800 border-red-300" };
+      return {
+        text: statusDict.cancelled,
+        color: "bg-red-50 text-red-800 border-red-200",
+      };
     case "refunded":
-      return { text: "Reembolsado", color: "bg-blue-100 text-blue-800 border-blue-300" };
+      return {
+        text: statusDict.refunded,
+        color: "bg-blue-50 text-blue-800 border-blue-200",
+      };
     default:
-      return { text: status, color: "bg-neutral-100 text-neutral-800 border-neutral-300" };
+      return {
+        text: status,
+        color: "bg-surface text-ink border-line",
+      };
   }
 }
 
-function formatDeadline(date: Date | null) {
-  if (!date) return "24 horas desde la realización del pedido (hora de Sidney)";
-  const formatted = new Intl.DateTimeFormat("es-AU", {
+function formatDeadline(
+  date: Date | null,
+  locale: Locale,
+  t: OrderMessages,
+) {
+  if (!date) return t.bank.deadlineFallback;
+  const intlLocale = locale === "es" ? "es-AU" : "en-AU";
+  const formatted = new Intl.DateTimeFormat(intlLocale, {
     dateStyle: "medium",
     timeStyle: "short",
     timeZone: "Australia/Sydney",
   }).format(date);
-  return `${formatted} (hora de Sidney)`;
+  return `${formatted} ${t.bank.deadlineTimezone}`;
 }
 
 export default async function OrderPage({
@@ -47,6 +96,9 @@ export default async function OrderPage({
   if (!id || !UUID_REGEX.test(id)) {
     notFound();
   }
+
+  const locale = await getLocale();
+  const t = orderMessages[locale];
 
   const db = getDb();
 
@@ -73,103 +125,129 @@ export default async function OrderPage({
 
   const [settings] = await db.select().from(storeSettings).limit(1);
 
-  const statusInfo = statusLabel(order.payment_status);
+  const currentStatus = statusInfo(order.payment_status, t.status);
   const whatsappNumber = settings?.whatsapp_number;
-  const orderRef = order.order_ref ?? "Sin referencia";
+  const orderRef = order.order_ref ?? "—";
   const formattedTotal = formatAud(order.grand_total_cents);
 
-  const whatsappMessage = `Hola, adjunto el comprobante de transferencia para el pedido ${orderRef} por un total de ${formattedTotal}.`;
-  const whatsappUrl = whatsappNumber ? buildWhatsAppLink(whatsappNumber, whatsappMessage) : null;
+  const whatsappMessage = format(t.whatsapp.messageTemplate, {
+    orderRef,
+    total: formattedTotal,
+  });
+  const whatsappUrl = whatsappNumber
+    ? buildWhatsAppLink(whatsappNumber, whatsappMessage)
+    : null;
 
   return (
     <div className="mx-auto max-w-3xl space-y-8 py-4">
       {/* Encabezado */}
-      <div className="flex flex-col gap-2 border-b border-neutral-200 pb-5 sm:flex-row sm:items-center sm:justify-between">
+      <div className="flex flex-col gap-3 border-b border-line pb-6 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <div className="flex items-center gap-3">
-            <h1 className="text-2xl font-bold tracking-tight text-neutral-900">
-              Pedido {orderRef}
+            <h1 className="font-display text-xl uppercase tracking-wider text-ink sm:text-2xl font-medium">
+              {format(t.title, { orderRef })}
             </h1>
             <span
-              className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-semibold ${statusInfo.color}`}
+              className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-semibold ${currentStatus.color}`}
             >
-              {statusInfo.text}
+              {currentStatus.text}
             </span>
           </div>
-          <p className="mt-1 text-sm text-neutral-500">
-            Gracias por tu compra{order.customer_name ? `, ${order.customer_name}` : ""}.
+          <p className="mt-1 text-sm text-muted">
+            {format(t.thankYou, {
+              customerName: order.customer_name ? `, ${order.customer_name}` : "",
+            })}
           </p>
         </div>
         <Link
           href="/shop"
-          className="self-start text-sm font-medium text-neutral-600 underline hover:text-neutral-900 sm:self-auto"
+          className="self-start text-xs font-medium uppercase tracking-wider text-muted hover:text-ink underline decoration-line underline-offset-4 transition sm:self-auto min-h-[44px] flex items-center"
         >
-          Volver a la tienda
+          {t.backToShop}
         </Link>
       </div>
 
-      {/* Datos bancarios para transferencia */}
-      <div className="rounded-lg border-2 border-neutral-900 bg-neutral-50 p-6 shadow-sm">
-        <h2 className="text-lg font-bold text-neutral-900">
-          Datos para la transferencia bancaria (AUD)
-        </h2>
-        <p className="mt-1 text-sm text-neutral-600">
-          Por favor realizá la transferencia antes de la fecha límite para confirmar tu pedido. El
-          stock quedará reservado hasta entonces.
-        </p>
+      {/* Tarjeta destacada con los datos bancarios y la referencia */}
+      <div className="rounded-lg border border-line bg-surface/50 p-6 sm:p-8 space-y-6 shadow-xs">
+        <div>
+          <h2 className="text-xs font-semibold uppercase tracking-widest text-ink">
+            {t.bank.title}
+          </h2>
+          <p className="mt-1 text-sm text-muted leading-relaxed">
+            {t.bank.subtitle}
+          </p>
+        </div>
 
-        <div className="mt-4 rounded-md border border-neutral-200 bg-white p-4">
-          <div className="mb-3 rounded bg-amber-50 p-3 text-sm text-amber-900 border border-amber-200">
-            <span className="font-semibold">Referencia obligatoria: </span>
-            <span className="font-mono text-base font-bold text-neutral-900">{orderRef}</span>
-            <p className="text-xs text-amber-800 mt-1">
-              Es indispensable incluir esta referencia en la transferencia para asociar tu pago.
+        <div className="rounded-md border border-line bg-white p-5 space-y-4">
+          <div className="rounded-md border border-brand/20 bg-brand/5 p-4">
+            <div className="flex flex-col sm:flex-row sm:items-baseline gap-2">
+              <span className="text-xs font-semibold uppercase tracking-wider text-brand">
+                {t.bank.requiredReference}:
+              </span>
+              <span className="font-mono text-lg font-bold text-ink">
+                {orderRef}
+              </span>
+            </div>
+            <p className="mt-1 text-xs text-muted">
+              {t.bank.requiredReferenceNotice}
             </p>
           </div>
 
-          <dl className="grid grid-cols-1 gap-x-4 gap-y-3 text-sm sm:grid-cols-2">
+          <dl className="grid grid-cols-1 gap-x-6 gap-y-4 text-sm sm:grid-cols-2 pt-1">
             <div>
-              <dt className="text-xs text-neutral-500 uppercase tracking-wide">
-                Titular de la cuenta
+              <dt className="text-[11px] font-medium uppercase tracking-wider text-muted">
+                {t.bank.accountHolder}
               </dt>
-              <dd className="font-medium text-neutral-900">
+              <dd className="mt-0.5 font-medium text-ink">
                 {settings?.bank_account_name ?? "AU Apparel Pty Ltd"}
               </dd>
             </div>
             <div>
-              <dt className="text-xs text-neutral-500 uppercase tracking-wide">BSB</dt>
-              <dd className="font-mono font-medium text-neutral-900">
+              <dt className="text-[11px] font-medium uppercase tracking-wider text-muted">
+                {t.bank.bsb}
+              </dt>
+              <dd className="mt-0.5 font-mono font-medium text-ink">
                 {settings?.bank_bsb ?? "—"}
               </dd>
             </div>
             <div>
-              <dt className="text-xs text-neutral-500 uppercase tracking-wide">Número de cuenta</dt>
-              <dd className="font-mono font-medium text-neutral-900">
+              <dt className="text-[11px] font-medium uppercase tracking-wider text-muted">
+                {t.bank.accountNumber}
+              </dt>
+              <dd className="mt-0.5 font-mono font-medium text-ink">
                 {settings?.bank_account_number ?? "—"}
               </dd>
             </div>
             <div>
-              <dt className="text-xs text-neutral-500 uppercase tracking-wide">PayID</dt>
-              <dd className="font-mono font-medium text-neutral-900">
+              <dt className="text-[11px] font-medium uppercase tracking-wider text-muted">
+                {t.bank.payId}
+              </dt>
+              <dd className="mt-0.5 font-mono font-medium text-ink">
                 {settings?.bank_payid ?? "—"}
               </dd>
             </div>
             <div className="sm:col-span-2">
-              <dt className="text-xs text-neutral-500 uppercase tracking-wide">Monto exacto</dt>
-              <dd className="text-lg font-bold text-neutral-900">{formattedTotal} AUD</dd>
+              <dt className="text-[11px] font-medium uppercase tracking-wider text-muted">
+                {t.bank.exactAmount}
+              </dt>
+              <dd className="mt-0.5 text-base font-semibold text-ink">
+                {formattedTotal} AUD
+              </dd>
             </div>
             <div className="sm:col-span-2">
-              <dt className="text-xs text-neutral-500 uppercase tracking-wide">
-                Fecha límite de pago
+              <dt className="text-[11px] font-medium uppercase tracking-wider text-muted">
+                {t.bank.deadline}
               </dt>
-              <dd className="font-medium text-red-700">
-                {formatDeadline(order.expires_at)}
+              <dd className="mt-0.5 font-medium text-red-700">
+                {formatDeadline(order.expires_at, locale, t)}
               </dd>
             </div>
             {settings?.bank_transfer_instructions && (
-              <div className="sm:col-span-2 border-t border-neutral-100 pt-2">
-                <dt className="text-xs text-neutral-500 uppercase tracking-wide">Instrucciones</dt>
-                <dd className="text-xs text-neutral-700 whitespace-pre-line mt-0.5">
+              <div className="sm:col-span-2 border-t border-line pt-3">
+                <dt className="text-[11px] font-medium uppercase tracking-wider text-muted">
+                  {t.bank.instructions}
+                </dt>
+                <dd className="mt-1 text-xs text-ink whitespace-pre-line leading-relaxed">
                   {settings.bank_transfer_instructions}
                 </dd>
               </div>
@@ -177,44 +255,49 @@ export default async function OrderPage({
           </dl>
         </div>
 
-        {/* Botón WhatsApp */}
+        {/* Botón WhatsApp verde */}
         {whatsappUrl && (
-          <div className="mt-5">
+          <div className="space-y-2 pt-1">
             <a
               href={whatsappUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex w-full items-center justify-center gap-2 rounded-md bg-emerald-600 px-5 py-3 text-center text-sm font-semibold text-white shadow-sm transition hover:bg-emerald-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600"
+              className="inline-flex w-full min-h-[44px] items-center justify-center gap-2 rounded-md bg-emerald-600 px-5 py-3 text-center text-sm font-semibold text-white shadow-xs transition hover:bg-emerald-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600"
             >
-              <span>Enviar comprobante por WhatsApp</span>
+              <span>{t.whatsapp.button}</span>
             </a>
-            <p className="mt-1.5 text-center text-xs text-neutral-500">
-              Al hacer clic se abrirá WhatsApp con el mensaje preconfigurado incluyendo tu referencia de pedido.
+            <p className="text-center text-xs text-muted">
+              {t.whatsapp.notice}
             </p>
           </div>
         )}
       </div>
 
-      {/* Resumen del pedido y líneas */}
+      {/* Resumen de items y totales con GST */}
       <div className="grid gap-6 md:grid-cols-3">
         <div className="space-y-4 md:col-span-2">
-          <h2 className="text-lg font-semibold text-neutral-900">Artículos pedidos</h2>
-          <ul className="divide-y divide-neutral-200 rounded border border-neutral-200 bg-white">
+          <h2 className="text-xs font-semibold uppercase tracking-widest text-ink">
+            {t.items.title}
+          </h2>
+          <ul className="divide-y divide-line rounded-lg border border-line bg-white">
             {items.map((item) => (
-              <li key={item.id} className="flex items-center justify-between gap-4 p-4 text-sm">
+              <li
+                key={item.id}
+                className="flex items-center justify-between gap-4 p-4 text-sm"
+              >
                 <div>
-                  <p className="font-medium text-neutral-900">{item.product_title}</p>
-                  <p className="text-xs text-neutral-500">
-                    {item.variant_title} · SKU: {item.sku} · {item.quantity}{" "}
-                    {item.quantity === 1 ? "unidad" : "unidades"}
+                  <p className="font-medium text-ink">{item.product_title}</p>
+                  <p className="text-xs text-muted mt-0.5">
+                    {item.variant_title} · {t.items.sku}: {item.sku} · {item.quantity}{" "}
+                    {item.quantity === 1 ? t.items.unit : t.items.units}
                   </p>
                 </div>
                 <div className="text-right">
-                  <p className="font-medium text-neutral-900">
+                  <p className="font-medium text-ink">
                     {formatAud(item.line_total_cents)}
                   </p>
-                  <p className="text-xs text-neutral-500">
-                    {formatAud(item.unit_price_cents)} c/u
+                  <p className="text-xs text-muted">
+                    {formatAud(item.unit_price_cents)} {t.items.each}
                   </p>
                 </div>
               </li>
@@ -223,48 +306,63 @@ export default async function OrderPage({
         </div>
 
         <div className="space-y-4">
-          <h2 className="text-lg font-semibold text-neutral-900">Totales</h2>
-          <div className="space-y-2 rounded border border-neutral-200 bg-white p-4 text-sm">
-            <div className="flex justify-between text-neutral-600">
-              <span>Subtotal</span>
-              <span>{formatAud(order.subtotal_cents)}</span>
+          <h2 className="text-xs font-semibold uppercase tracking-widest text-ink">
+            {t.totals.title}
+          </h2>
+          <div className="space-y-2.5 rounded-lg border border-line bg-white p-5 text-sm">
+            <div className="flex justify-between text-muted">
+              <span>{t.totals.subtotal}</span>
+              <span className="font-medium text-ink">
+                {formatAud(order.subtotal_cents)}
+              </span>
             </div>
             {order.discount_total_cents > 0 && (
-              <div className="flex justify-between text-emerald-600">
-                <span>Descuento</span>
-                <span>-{formatAud(order.discount_total_cents)}</span>
+              <div className="flex justify-between text-emerald-700">
+                <span>{t.totals.discount}</span>
+                <span className="font-medium">
+                  -{formatAud(order.discount_total_cents)}
+                </span>
               </div>
             )}
-            <div className="flex justify-between text-neutral-600">
+            <div className="flex justify-between text-muted">
               <span>
-                Envío ({order.shipping_method === "express" ? "Express" : "Standard"})
+                {format(t.totals.shipping, {
+                  method:
+                    order.shipping_method === "express"
+                      ? t.totals.express
+                      : t.totals.standard,
+                })}
               </span>
-              <span>
+              <span className="font-medium text-ink">
                 {order.shipping_total_cents === 0
-                  ? "Gratis"
+                  ? t.totals.free
                   : formatAud(order.shipping_total_cents)}
               </span>
             </div>
-            <div className="border-t border-neutral-200 pt-2 flex justify-between font-bold text-neutral-900">
-              <span>Total (AUD)</span>
-              <span>{formattedTotal}</span>
+            <div className="border-t border-line pt-3 flex justify-between font-semibold text-ink">
+              <span>{t.totals.grandTotal}</span>
+              <span className="text-base">{formattedTotal}</span>
             </div>
-            <p className="text-xs text-neutral-500 text-right">
-              Incluye {formatAud(order.gst_total_cents)} de GST (10%)
+            <p className="text-right text-xs text-muted">
+              {format(t.totals.gstIncluded, {
+                gst: formatAud(order.gst_total_cents),
+              })}
             </p>
           </div>
 
           {shippingAddress && (
-            <div className="rounded border border-neutral-200 bg-white p-4 text-sm">
-              <h3 className="font-semibold text-neutral-900 mb-1">Dirección de entrega</h3>
-              <p className="text-neutral-700">
+            <div className="rounded-lg border border-line bg-white p-5 text-sm space-y-1.5">
+              <h3 className="text-xs font-semibold uppercase tracking-widest text-ink mb-2">
+                {t.shippingAddress.title}
+              </h3>
+              <p className="font-medium text-ink">
                 {shippingAddress.first_name} {shippingAddress.last_name}
               </p>
-              <p className="text-neutral-700">{shippingAddress.line1}</p>
+              <p className="text-muted">{shippingAddress.line1}</p>
               {shippingAddress.line2 && (
-                <p className="text-neutral-700">{shippingAddress.line2}</p>
+                <p className="text-muted">{shippingAddress.line2}</p>
               )}
-              <p className="text-neutral-700">
+              <p className="text-muted">
                 {[
                   shippingAddress.suburb,
                   shippingAddress.city,
@@ -274,9 +372,11 @@ export default async function OrderPage({
                   .filter(Boolean)
                   .join(", ")}
               </p>
-              <p className="text-neutral-700">{shippingAddress.country}</p>
+              <p className="text-muted">{shippingAddress.country}</p>
               {shippingAddress.phone && (
-                <p className="text-xs text-neutral-500 mt-1">Tel: {shippingAddress.phone}</p>
+                <p className="text-xs text-muted pt-1">
+                  {t.shippingAddress.phone}: {shippingAddress.phone}
+                </p>
               )}
             </div>
           )}
