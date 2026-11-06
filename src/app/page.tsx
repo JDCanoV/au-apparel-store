@@ -14,7 +14,8 @@ export async function generateMetadata(): Promise<Metadata> {
   const locale = await getLocale();
   const t = homeMessages[locale];
   return {
-    title: t.meta.title,
+    // El template "%s | AU Apparel" del layout no aplica a la pagina del mismo segmento.
+    title: { absolute: `AU Apparel | ${t.meta.title}` },
     description: t.meta.description,
   };
 }

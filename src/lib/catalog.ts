@@ -1,9 +1,9 @@
 import { eq, inArray, sql } from "drizzle-orm";
 
-import type { ProductCardData } from "../components/ProductCard";
 import { getDb } from "./db";
 import { inventory, productImages, products, variants } from "./db/schema";
 import { isDbConfigured } from "./env";
+import type { ProductCardData } from "./product-card";
 
 export interface GetActiveProductCardsOptions {
   limit?: number;

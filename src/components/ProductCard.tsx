@@ -10,18 +10,11 @@ import {
   getProductCardPrice,
   isProductNew,
   isProductSoldOut,
-  type ProductVariantItem,
+  type ProductCardData,
 } from "@/lib/product-card";
-import { publicImageUrl } from "@/lib/product-images";
 
-export interface ProductCardData {
-  id: string;
-  slug: string;
-  title: string;
-  publishedAt?: Date | string | null;
-  primaryImage?: { storagePath: string; altText: string | null } | null;
-  variants: ProductVariantItem[];
-}
+export type { ProductCardData };
+import { publicImageUrl } from "@/lib/product-images";
 
 export interface ProductCardProps {
   product: ProductCardData;
