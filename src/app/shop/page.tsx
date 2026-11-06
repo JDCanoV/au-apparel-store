@@ -26,6 +26,13 @@ const categorySlugSchema = z
   .max(80)
   .regex(/^[a-z0-9-]+$/);
 
+/** Slug de ?category= validado; invalido o ausente -> undefined. */
+function parseCategoryParam(value: string | string[] | undefined): string | undefined {
+  const raw = Array.isArray(value) ? value[0] : value;
+  const parsed = categorySlugSchema.safeParse(raw);
+  return parsed.success ? parsed.data : undefined;
+}
+
 interface ShopPageProps {
   searchParams: Promise<{ [key: string]: string | string[] | undefined }>;
 }
@@ -37,17 +44,9 @@ export async function generateMetadata({
   const t = shopMessages[locale];
   const resolvedParams = await searchParams;
 
-  const rawCategory = Array.isArray(resolvedParams.category)
-    ? resolvedParams.category[0]
-    : resolvedParams.category;
-
-  const parsed =
-    typeof rawCategory === "string"
-      ? categorySlugSchema.safeParse(rawCategory)
-      : null;
-
-  if (parsed?.success) {
-    const activeCategory = await getActiveCategoryBySlug(parsed.data);
+  const slug = parseCategoryParam(resolvedParams.category);
+  if (slug) {
+    const activeCategory = await getActiveCategoryBySlug(slug);
     if (activeCategory) {
       return {
         title: categoryDisplayName(activeCategory, locale),
@@ -74,16 +73,7 @@ export default async function ShopPage({ searchParams }: ShopPageProps) {
   }
 
   const resolvedParams = await searchParams;
-  const rawCategory = Array.isArray(resolvedParams.category)
-    ? resolvedParams.category[0]
-    : resolvedParams.category;
-
-  const parsed =
-    typeof rawCategory === "string"
-      ? categorySlugSchema.safeParse(rawCategory)
-      : null;
-
-  const requestedSlug = parsed?.success ? parsed.data : undefined;
+  const requestedSlug = parseCategoryParam(resolvedParams.category);
 
   const [categories, rates] = await Promise.all([
     getShopCategories(),

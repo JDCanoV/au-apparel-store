@@ -1,8 +1,8 @@
 import { and, eq, inArray, sql } from "drizzle-orm";
-import { drizzle, type PostgresJsDatabase } from "drizzle-orm/postgres-js";
-import postgres from "postgres";
+import type { PostgresJsDatabase } from "drizzle-orm/postgres-js";
 
-import * as schema from "./db/schema";
+import { getDb } from "./db";
+import type * as schema from "./db/schema";
 import {
   categories,
   inventory,
@@ -11,25 +11,10 @@ import {
   products,
   variants,
 } from "./db/schema";
-import { isDbConfigured, requireEnv } from "./env";
+import { isDbConfigured } from "./env";
 import type { ProductCardData } from "./product-card";
 
 export type CatalogDb = PostgresJsDatabase<typeof schema>;
-
-let defaultClient: ReturnType<typeof postgres> | undefined;
-let defaultDb: CatalogDb | undefined;
-
-function getCatalogDb(): CatalogDb {
-  if (!defaultDb) {
-    defaultClient = postgres(requireEnv("DATABASE_URL"), {
-      prepare: false,
-      max: 1,
-      idle_timeout: 20,
-    });
-    defaultDb = drizzle(defaultClient, { schema });
-  }
-  return defaultDb;
-}
 
 export interface ShopCategory {
   id: string;
@@ -57,7 +42,7 @@ export async function getShopCategories(
     return [];
   }
 
-  const db = dbInstance ?? getCatalogDb();
+  const db = dbInstance ?? getDb();
 
   return db
     .select({
@@ -94,7 +79,7 @@ export async function getActiveCategoryBySlug(
     return null;
   }
 
-  const db = dbInstance ?? getCatalogDb();
+  const db = dbInstance ?? getDb();
   const [row] = await db
     .select({
       id: categories.id,
@@ -124,7 +109,7 @@ export async function getActiveProductCards(
     return [];
   }
 
-  const db = options.db ?? getCatalogDb();
+  const db = options.db ?? getDb();
   const { limit, categorySlug } = options;
 
   const conditions = [eq(products.status, "active")];
