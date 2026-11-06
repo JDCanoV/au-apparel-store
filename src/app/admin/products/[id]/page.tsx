@@ -7,7 +7,9 @@ import { z } from "zod";
 import {
   NewVariantForm,
   ProductStatusActions,
+  ProductStatusBadge,
   UpdateProductForm,
+  VariantCard,
   VariantRow,
   type VariantItemData,
 } from "@/components/admin/ProductCatalogComponents";
@@ -17,7 +19,6 @@ import { getDb } from "@/lib/db";
 import { inventory, productImages, products, variants } from "@/lib/db/schema";
 import {
   adminCatalogMessages,
-  type AdminCatalogMessages,
 } from "@/lib/i18n/messages/admin-catalog";
 import { getLocale } from "@/lib/i18n/server";
 
@@ -32,35 +33,6 @@ export async function generateMetadata(): Promise<Metadata> {
 export const dynamic = "force-dynamic";
 
 const uuidSchema = z.string().uuid();
-
-function renderStatusBadge(status: string, t: AdminCatalogMessages) {
-  switch (status) {
-    case "active":
-      return (
-        <span className="inline-flex items-center rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-800 border border-emerald-300">
-          {t.statusBadge.active}
-        </span>
-      );
-    case "draft":
-      return (
-        <span className="inline-flex items-center rounded-full bg-surface px-2.5 py-0.5 text-xs font-semibold text-muted border border-line">
-          {t.statusBadge.draft}
-        </span>
-      );
-    case "archived":
-      return (
-        <span className="inline-flex items-center rounded-full bg-amber-50 px-2.5 py-0.5 text-xs font-semibold text-amber-800 border border-amber-300">
-          {t.statusBadge.archived}
-        </span>
-      );
-    default:
-      return (
-        <span className="inline-flex items-center rounded-full bg-surface px-2.5 py-0.5 text-xs font-semibold text-muted border border-line">
-          {status}
-        </span>
-      );
-  }
-}
 
 export default async function AdminProductDetailPage({
   params,
@@ -138,7 +110,7 @@ export default async function AdminProductDetailPage({
             <h1 className="text-2xl font-bold tracking-tight text-ink">
               {product.title}
             </h1>
-            {renderStatusBadge(product.status, t)}
+            <ProductStatusBadge status={product.status} t={t} />
           </div>
           <p className="mt-1 text-xs text-muted">
             {t.productDetail.slugLabel} <span className="font-mono text-ink">{product.slug}</span>
@@ -184,54 +156,69 @@ export default async function AdminProductDetailPage({
           </p>
         </div>
 
-        {/* Tabla de variantes */}
+        {/* Variantes: tarjetas en móvil (< md) y tabla en escritorio (>= md) */}
         {variantRows.length === 0 ? (
           <div className="rounded-lg border border-line bg-white p-6 text-center text-sm text-muted shadow-xs">
             {t.productDetail.variantsSection.empty}
           </div>
         ) : (
-          <div className="overflow-x-auto rounded-lg border border-line bg-white shadow-xs">
-            <table className="min-w-full divide-y divide-line text-left text-sm">
-              <thead className="bg-surface/50 text-xs font-semibold uppercase tracking-wider text-muted">
-                <tr>
-                  <th scope="col" className="px-4 py-3">
-                    {t.productDetail.variantsSection.table.sku}
-                  </th>
-                  <th scope="col" className="px-4 py-3">
-                    {t.productDetail.variantsSection.table.title}
-                  </th>
-                  <th scope="col" className="px-4 py-3">
-                    {t.productDetail.variantsSection.table.priceAud}
-                  </th>
-                  <th scope="col" className="px-4 py-3">
-                    {t.productDetail.variantsSection.table.compareAtPrice}
-                  </th>
-                  <th scope="col" className="px-4 py-3">
-                    {t.productDetail.variantsSection.table.physical}
-                  </th>
-                  <th scope="col" className="px-4 py-3">
-                    {t.productDetail.variantsSection.table.reserved}
-                  </th>
-                  <th scope="col" className="px-4 py-3">
-                    {t.productDetail.variantsSection.table.available}
-                  </th>
-                  <th scope="col" className="px-4 py-3 text-right">
-                    {t.productDetail.variantsSection.table.actions}
-                  </th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-line bg-white">
-                {variantRows.map((v) => (
-                  <VariantRow
-                    key={v.id}
-                    productId={product.id}
-                    variant={v}
-                    t={t}
-                  />
-                ))}
-              </tbody>
-            </table>
-          </div>
+          <>
+            {/* Lista de tarjetas para móvil (< md) */}
+            <div className="space-y-3 md:hidden">
+              {variantRows.map((v) => (
+                <VariantCard
+                  key={v.id}
+                  productId={product.id}
+                  variant={v}
+                  t={t}
+                />
+              ))}
+            </div>
+
+            {/* Tabla para pantallas medianas y grandes (>= md) */}
+            <div className="hidden md:block overflow-x-auto rounded-lg border border-line bg-white shadow-xs">
+              <table className="min-w-full divide-y divide-line text-left text-sm">
+                <thead className="bg-surface/50 text-xs font-semibold uppercase tracking-wider text-muted">
+                  <tr>
+                    <th scope="col" className="px-4 py-3">
+                      {t.productDetail.variantsSection.table.sku}
+                    </th>
+                    <th scope="col" className="px-4 py-3">
+                      {t.productDetail.variantsSection.table.title}
+                    </th>
+                    <th scope="col" className="px-4 py-3">
+                      {t.productDetail.variantsSection.table.priceAud}
+                    </th>
+                    <th scope="col" className="px-4 py-3">
+                      {t.productDetail.variantsSection.table.compareAtPrice}
+                    </th>
+                    <th scope="col" className="px-4 py-3">
+                      {t.productDetail.variantsSection.table.physical}
+                    </th>
+                    <th scope="col" className="px-4 py-3">
+                      {t.productDetail.variantsSection.table.reserved}
+                    </th>
+                    <th scope="col" className="px-4 py-3">
+                      {t.productDetail.variantsSection.table.available}
+                    </th>
+                    <th scope="col" className="px-4 py-3 text-right">
+                      {t.productDetail.variantsSection.table.actions}
+                    </th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-line bg-white">
+                  {variantRows.map((v) => (
+                    <VariantRow
+                      key={v.id}
+                      productId={product.id}
+                      variant={v}
+                      t={t}
+                    />
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </>
         )}
 
         {/* Formulario para agregar variante */}
