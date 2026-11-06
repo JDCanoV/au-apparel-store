@@ -5,13 +5,21 @@ import { z } from "zod";
 import { requireAdmin } from "@/lib/auth/admin";
 import { getDb } from "@/lib/db";
 import { orders } from "@/lib/db/schema";
+import type { Locale } from "@/lib/i18n/config";
+import { format } from "@/lib/i18n/format";
+import { adminOrdersMessages, type AdminOrdersMessages } from "@/lib/i18n/messages/admin-orders";
+import { getLocale } from "@/lib/i18n/server";
 import { formatAud } from "@/lib/money";
 
-export const metadata = {
-  title: "Pedidos | Admin",
-};
-
 export const dynamic = "force-dynamic";
+
+export async function generateMetadata() {
+  const locale = await getLocale();
+  const t = adminOrdersMessages[locale].orders;
+  return {
+    title: `${t.title} | Admin`,
+  };
+}
 
 const statusParamSchema = z
   .enum(["pending", "paid", "cancelled", "all"])
@@ -19,60 +27,58 @@ const statusParamSchema = z
 
 type StatusFilter = z.infer<typeof statusParamSchema>;
 
-const FILTER_TABS: Array<{ label: string; value: StatusFilter }> = [
-  { label: "Pendientes", value: "pending" },
-  { label: "Pagados", value: "paid" },
-  { label: "Cancelados", value: "cancelled" },
-  { label: "Todos", value: "all" },
-];
-
-function formatSydneyDateTime(date: Date | null) {
+function formatSydneyDateTime(date: Date | null, locale: Locale) {
   if (!date) return "—";
-  return new Intl.DateTimeFormat("es-AU", {
+  return new Intl.DateTimeFormat(locale === "es" ? "es" : "en-AU", {
     dateStyle: "short",
     timeStyle: "short",
     timeZone: "Australia/Sydney",
   }).format(new Date(date));
 }
 
-function formatSydneyExpiry(date: Date | null, status: string) {
-  if (status === "paid") return "Pagado";
-  if (status === "cancelled") return "Cancelado";
-  if (!date) return "—";
+function formatSydneyExpiry(
+  date: Date | null,
+  status: string,
+  locale: Locale,
+  t: AdminOrdersMessages["orders"],
+) {
+  if (status === "paid") return t.expiry.paid;
+  if (status === "cancelled") return t.expiry.cancelled;
+  if (!date) return t.expiry.none;
 
   const isPast = new Date(date).getTime() < Date.now();
-  const formatted = new Intl.DateTimeFormat("es-AU", {
+  const formatted = new Intl.DateTimeFormat(locale === "es" ? "es" : "en-AU", {
     dateStyle: "short",
     timeStyle: "short",
     timeZone: "Australia/Sydney",
   }).format(new Date(date));
 
-  return isPast ? `${formatted} (vencido)` : formatted;
+  return isPast ? `${formatted} ${t.expiry.expiredSuffix}` : formatted;
 }
 
-function renderStatusBadge(status: string) {
+function renderStatusBadge(status: string, t: AdminOrdersMessages["orders"]) {
   switch (status) {
     case "pending":
       return (
-        <span className="inline-flex items-center rounded-full bg-amber-50 px-2 py-0.5 text-xs font-medium text-amber-800 border border-amber-300">
-          Pendiente
+        <span className="inline-flex items-center rounded-full bg-amber-50 px-2.5 py-0.5 text-xs font-medium text-amber-800 border border-amber-300">
+          {t.badges.pending}
         </span>
       );
     case "paid":
       return (
-        <span className="inline-flex items-center rounded-full bg-emerald-50 px-2 py-0.5 text-xs font-medium text-emerald-800 border border-emerald-300">
-          Pagado
+        <span className="inline-flex items-center rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-medium text-emerald-800 border border-emerald-300">
+          {t.badges.paid}
         </span>
       );
     case "cancelled":
       return (
-        <span className="inline-flex items-center rounded-full bg-red-50 px-2 py-0.5 text-xs font-medium text-red-800 border border-red-300">
-          Cancelado
+        <span className="inline-flex items-center rounded-full bg-red-50 px-2.5 py-0.5 text-xs font-medium text-red-800 border border-red-300">
+          {t.badges.cancelled}
         </span>
       );
     default:
       return (
-        <span className="inline-flex items-center rounded-full bg-neutral-100 px-2 py-0.5 text-xs font-medium text-neutral-800 border border-neutral-300">
+        <span className="inline-flex items-center rounded-full bg-surface px-2.5 py-0.5 text-xs font-medium text-ink border border-line">
           {status}
         </span>
       );
@@ -85,10 +91,19 @@ export default async function AdminOrdersPage({
   searchParams: Promise<{ [key: string]: string | string[] | undefined }>;
 }) {
   await requireAdmin();
+  const locale = await getLocale();
+  const t = adminOrdersMessages[locale].orders;
 
   const resolvedParams = await searchParams;
   const rawStatus = typeof resolvedParams.status === "string" ? resolvedParams.status : undefined;
   const currentFilter = statusParamSchema.parse(rawStatus);
+
+  const filterTabs: Array<{ label: string; value: StatusFilter }> = [
+    { label: t.filters.pending, value: "pending" },
+    { label: t.filters.paid, value: "paid" },
+    { label: t.filters.cancelled, value: "cancelled" },
+    { label: t.filters.all, value: "all" },
+  ];
 
   const db = getDb();
 
@@ -108,37 +123,37 @@ export default async function AdminOrdersPage({
 
   return (
     <div className="space-y-6">
-      {/* Encabezado */}
-      <div className="flex flex-col gap-4 border-b border-neutral-200 pb-4 sm:flex-row sm:items-center sm:justify-between">
+      {/* Header & Breadcrumb */}
+      <div className="flex flex-col gap-2 border-b border-line pb-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <div className="flex items-center gap-2 text-xs text-neutral-500">
-            <Link href="/admin" className="hover:underline">
-              Admin
+          <div className="flex items-center gap-2 text-xs text-muted">
+            <Link href="/admin" className="hover:text-brand transition-colors">
+              {t.breadcrumbAdmin}
             </Link>
             <span>/</span>
-            <span>Pedidos</span>
+            <span className="text-ink font-medium">{t.breadcrumbOrders}</span>
           </div>
-          <h1 className="mt-1 text-2xl font-bold tracking-tight text-neutral-900">
-            Gestión de Pedidos
+          <h1 className="mt-1 text-2xl font-display font-medium text-ink">
+            {t.title}
           </h1>
-          <p className="mt-1 text-sm text-neutral-600">
-            Listado de los pedidos más recientes (máx. 100). Horarios mostrados en hora de Sídney.
+          <p className="mt-1 text-sm text-muted">
+            {t.subtitle}
           </p>
         </div>
       </div>
 
-      {/* Filtros por estado */}
-      <div className="flex flex-wrap gap-2 border-b border-neutral-200 pb-3">
-        {FILTER_TABS.map((tab) => {
+      {/* Filter Tabs */}
+      <div className="flex flex-wrap gap-2 border-b border-line pb-3">
+        {filterTabs.map((tab) => {
           const isActive = currentFilter === tab.value;
           return (
             <Link
               key={tab.value}
               href={`/admin/orders?status=${tab.value}`}
-              className={`rounded-md px-3 py-1.5 text-sm font-medium transition-colors ${
+              className={`rounded-md px-3 py-1.5 text-xs font-medium transition-colors min-h-[36px] inline-flex items-center justify-center ${
                 isActive
-                  ? "bg-neutral-900 text-white"
-                  : "bg-neutral-100 text-neutral-700 hover:bg-neutral-200"
+                  ? "bg-brand text-white shadow-xs"
+                  : "bg-surface text-ink hover:bg-neutral-200 border border-line"
               }`}
             >
               {tab.label}
@@ -147,89 +162,145 @@ export default async function AdminOrdersPage({
         })}
       </div>
 
-      {/* Tabla de pedidos */}
+      {/* Orders Content */}
       {orderRows.length === 0 ? (
-        <div className="rounded-lg border border-neutral-200 bg-white p-8 text-center text-sm text-neutral-500">
-          No se encontraron pedidos con el estado seleccionado ({currentFilter}).
+        <div className="rounded-lg border border-line bg-white p-8 text-center text-sm text-muted">
+          {format(t.empty, { status: currentFilter })}
         </div>
       ) : (
-        <div className="overflow-x-auto rounded-lg border border-neutral-200 bg-white shadow-xs">
-          <table className="min-w-full divide-y divide-neutral-200 text-left text-sm">
-            <thead className="bg-neutral-50 text-xs font-semibold uppercase tracking-wider text-neutral-600">
-              <tr>
-                <th scope="col" className="px-4 py-3">
-                  Pedido
-                </th>
-                <th scope="col" className="px-4 py-3">
-                  Fecha (Sídney)
-                </th>
-                <th scope="col" className="px-4 py-3">
-                  Cliente
-                </th>
-                <th scope="col" className="px-4 py-3">
-                  Total AUD
-                </th>
-                <th scope="col" className="px-4 py-3">
-                  Estado
-                </th>
-                <th scope="col" className="px-4 py-3">
-                  Vence (Sídney)
-                </th>
-                <th scope="col" className="px-4 py-3 text-right">
-                  Acción
-                </th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-neutral-200 bg-white">
-              {orderRows.map((order) => {
-                const orderRef = order.order_ref ?? order.id.slice(0, 8);
-                const clientName = order.customer_name || order.email;
-                const formattedDate = formatSydneyDateTime(order.placed_at ?? order.created_at);
-                const formattedExpiry = formatSydneyExpiry(order.expires_at, order.payment_status);
-                const formattedTotal = formatAud(order.grand_total_cents);
+        <>
+          {/* Mobile view: Stacked Cards (< md) */}
+          <div className="space-y-4 md:hidden">
+            {orderRows.map((order) => {
+              const orderRef = order.order_ref ?? order.id.slice(0, 8);
+              const clientName = order.customer_name || order.email;
+              const formattedDate = formatSydneyDateTime(order.placed_at ?? order.created_at, locale);
+              const formattedExpiry = formatSydneyExpiry(order.expires_at, order.payment_status, locale, t);
+              const formattedTotal = formatAud(order.grand_total_cents);
 
-                return (
-                  <tr key={order.id} className="hover:bg-neutral-50">
-                    <td className="whitespace-nowrap px-4 py-3 font-mono font-medium text-neutral-900">
-                      <Link
-                        href={`/admin/orders/${order.id}`}
-                        className="text-neutral-900 underline hover:text-neutral-600"
-                      >
-                        {orderRef}
-                      </Link>
-                    </td>
-                    <td className="whitespace-nowrap px-4 py-3 text-neutral-600">
-                      {formattedDate}
-                    </td>
-                    <td className="px-4 py-3">
-                      <div className="font-medium text-neutral-900">{clientName}</div>
-                      {order.customer_name && (
-                        <div className="text-xs text-neutral-500">{order.email}</div>
-                      )}
-                    </td>
-                    <td className="whitespace-nowrap px-4 py-3 font-medium text-neutral-900">
+              return (
+                <div
+                  key={order.id}
+                  className="rounded-lg border border-line bg-white p-4 shadow-xs space-y-3"
+                >
+                  <div className="flex items-center justify-between">
+                    <Link
+                      href={`/admin/orders/${order.id}`}
+                      className="font-mono text-sm font-semibold text-brand hover:underline"
+                    >
+                      {orderRef}
+                    </Link>
+                    {renderStatusBadge(order.payment_status, t)}
+                  </div>
+
+                  <div className="text-xs space-y-1">
+                    <div className="font-medium text-ink">{clientName}</div>
+                    {order.customer_name && (
+                      <div className="text-muted">{order.email}</div>
+                    )}
+                    <div className="text-muted">
+                      {t.table.date}: {formattedDate}
+                    </div>
+                    <div className="text-muted">
+                      {t.table.expires}: <span className="font-mono">{formattedExpiry}</span>
+                    </div>
+                  </div>
+
+                  <div className="flex items-center justify-between border-t border-line pt-3">
+                    <span className="text-sm font-semibold text-ink">
                       {formattedTotal}
-                    </td>
-                    <td className="whitespace-nowrap px-4 py-3">
-                      {renderStatusBadge(order.payment_status)}
-                    </td>
-                    <td className="whitespace-nowrap px-4 py-3 text-xs text-neutral-600 font-mono">
-                      {formattedExpiry}
-                    </td>
-                    <td className="whitespace-nowrap px-4 py-3 text-right text-xs">
-                      <Link
-                        href={`/admin/orders/${order.id}`}
-                        className="font-medium text-neutral-900 underline hover:text-neutral-600"
-                      >
-                        Ver detalle &rarr;
-                      </Link>
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
+                    </span>
+                    <Link
+                      href={`/admin/orders/${order.id}`}
+                      className="inline-flex items-center text-xs font-medium text-brand hover:underline min-h-[44px]"
+                    >
+                      {t.viewDetails}
+                    </Link>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+
+          {/* Desktop view: Table (>= md) */}
+          <div className="hidden md:block overflow-x-auto rounded-lg border border-line bg-white shadow-xs">
+            <table className="min-w-full divide-y divide-line text-left text-sm">
+              <thead className="bg-surface text-xs font-semibold uppercase tracking-wider text-muted">
+                <tr>
+                  <th scope="col" className="px-4 py-3">
+                    {t.table.order}
+                  </th>
+                  <th scope="col" className="px-4 py-3">
+                    {t.table.date}
+                  </th>
+                  <th scope="col" className="px-4 py-3">
+                    {t.table.customer}
+                  </th>
+                  <th scope="col" className="px-4 py-3">
+                    {t.table.total}
+                  </th>
+                  <th scope="col" className="px-4 py-3">
+                    {t.table.status}
+                  </th>
+                  <th scope="col" className="px-4 py-3">
+                    {t.table.expires}
+                  </th>
+                  <th scope="col" className="px-4 py-3 text-right">
+                    {t.table.action}
+                  </th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-line bg-white">
+                {orderRows.map((order) => {
+                  const orderRef = order.order_ref ?? order.id.slice(0, 8);
+                  const clientName = order.customer_name || order.email;
+                  const formattedDate = formatSydneyDateTime(order.placed_at ?? order.created_at, locale);
+                  const formattedExpiry = formatSydneyExpiry(order.expires_at, order.payment_status, locale, t);
+                  const formattedTotal = formatAud(order.grand_total_cents);
+
+                  return (
+                    <tr key={order.id} className="hover:bg-surface/50 transition-colors">
+                      <td className="whitespace-nowrap px-4 py-3 font-mono font-medium text-ink">
+                        <Link
+                          href={`/admin/orders/${order.id}`}
+                          className="text-brand hover:underline"
+                        >
+                          {orderRef}
+                        </Link>
+                      </td>
+                      <td className="whitespace-nowrap px-4 py-3 text-muted">
+                        {formattedDate}
+                      </td>
+                      <td className="px-4 py-3">
+                        <div className="font-medium text-ink">{clientName}</div>
+                        {order.customer_name && (
+                          <div className="text-xs text-muted">{order.email}</div>
+                        )}
+                      </td>
+                      <td className="whitespace-nowrap px-4 py-3 font-medium text-ink">
+                        {formattedTotal}
+                      </td>
+                      <td className="whitespace-nowrap px-4 py-3">
+                        {renderStatusBadge(order.payment_status, t)}
+                      </td>
+                      <td className="whitespace-nowrap px-4 py-3 text-xs text-muted font-mono">
+                        {formattedExpiry}
+                      </td>
+                      <td className="whitespace-nowrap px-4 py-3 text-right text-xs">
+                        <Link
+                          href={`/admin/orders/${order.id}`}
+                          className="font-medium text-brand hover:underline inline-flex items-center min-h-[44px]"
+                        >
+                          {t.viewDetails}
+                        </Link>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        </>
       )}
     </div>
   );
