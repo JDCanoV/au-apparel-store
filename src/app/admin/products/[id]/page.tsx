@@ -14,12 +14,15 @@ import {
   type VariantItemData,
 } from "@/components/admin/ProductCatalogComponents";
 import { ProductImages } from "@/components/admin/ProductImages";
+import { ProductCategoriesForm } from "@/components/admin/CategoryComponents";
+import { listCategories } from "@/lib/admin-categories";
 import { requireAdmin } from "@/lib/auth/admin";
 import { getDb } from "@/lib/db";
-import { inventory, productImages, products, variants } from "@/lib/db/schema";
+import { inventory, productCategories, productImages, products, variants } from "@/lib/db/schema";
 import {
   adminCatalogMessages,
 } from "@/lib/i18n/messages/admin-catalog";
+import { adminCategoriesMessages } from "@/lib/i18n/messages/admin-categories";
 import { getLocale } from "@/lib/i18n/server";
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -90,6 +93,14 @@ export default async function AdminProductDetailPage({
     .where(eq(productImages.product_id, product.id))
     .orderBy(productImages.position, productImages.created_at);
 
+  const catMessages = adminCategoriesMessages[locale];
+  const allCategories = await listCategories(db);
+  const assignedRows = await db
+    .select({ categoryId: productCategories.category_id })
+    .from(productCategories)
+    .where(eq(productCategories.product_id, product.id));
+  const assignedCategoryIds = assignedRows.map((r) => r.categoryId);
+
   return (
     <div className="space-y-8">
       {/* Encabezado y navegación */}
@@ -141,6 +152,14 @@ export default async function AdminProductDetailPage({
 
       {/* Estado del producto */}
       <ProductStatusActions productId={product.id} status={product.status} t={t} />
+
+      {/* Categorías */}
+      <ProductCategoriesForm
+        productId={product.id}
+        categories={allCategories}
+        assignedCategoryIds={assignedCategoryIds}
+        t={catMessages}
+      />
 
       {/* Fotos del producto */}
       <ProductImages productId={product.id} images={imageRows} t={t} />
