@@ -11,14 +11,25 @@ export interface StockRow {
   stock_reserved: number;
 }
 
+export interface TrackedVariant {
+  id: string;
+  sku: string;
+  title: string;
+  product_slug: string;
+}
+
 /** A tracked, active variant with room for at least two reservations. */
-export async function pickVariantWithStock(): Promise<{ id: string; sku: string }> {
-  const [row] = await sql<{ id: string; sku: string }[]>`
-    select v.id, v.sku
+export async function pickVariantWithStock(): Promise<TrackedVariant> {
+  const [row] = await sql<TrackedVariant[]>`
+    select v.id,
+           v.sku,
+           v.title,
+           p.slug as product_slug
       from variants v
       join products p on p.id = v.product_id
       join inventory i on i.variant_id = v.id
      where p.status = 'active'
+       and v.status = 'active'
        and v.track_inventory
        and not v.allow_backorder
        and i.stock_available >= 2
