@@ -52,6 +52,7 @@ export async function addToCart(variantId: string, quantity = 1) {
 
   revalidatePath("/cart");
   revalidatePath("/shop");
+  revalidatePath("/", "layout");
   return { ok: true as const };
 }
 
@@ -90,12 +91,14 @@ export async function updateCartItem(itemId: string, quantity: number) {
   }
 
   revalidatePath("/cart");
+  revalidatePath("/", "layout");
 }
 
 export async function removeCartItem(itemId: string) {
   await assertItemOwnership(itemId);
   await db().delete(cartItems).where(eq(cartItems.id, itemId));
   revalidatePath("/cart");
+  revalidatePath("/", "layout");
 }
 
 /** Wrapper para usar como `action` de un <form> en el Server Component. */
