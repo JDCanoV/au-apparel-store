@@ -10,6 +10,15 @@ export interface ProductVariantItem {
   allowBackorder: boolean;
 }
 
+export interface ProductCardData {
+  id: string;
+  slug: string;
+  title: string;
+  publishedAt?: Date | string | null;
+  primaryImage?: { storagePath: string; altText: string | null } | null;
+  variants: ProductVariantItem[];
+}
+
 /**
  * Retorna true si ninguna variante tiene stock disponible.
  * Una variante no tiene stock si track_inventory = true, allow_backorder = false y stock <= 0.

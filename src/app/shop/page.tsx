@@ -1,9 +1,7 @@
 import type { Metadata } from "next";
-import { eq, inArray } from "drizzle-orm";
 
-import { ProductCard, type ProductCardData } from "@/components/ProductCard";
-import { getDb } from "@/lib/db";
-import { inventory, productImages, products, variants } from "@/lib/db/schema";
+import { ProductCard } from "@/components/ProductCard";
+import { getActiveProductCards } from "@/lib/catalog";
 import { isDbConfigured } from "@/lib/env";
 import { getFxRates } from "@/lib/fx";
 import { shopMessages } from "@/lib/i18n/messages/shop";
@@ -34,27 +32,10 @@ export default async function ShopPage() {
     );
   }
 
-  const db = getDb();
   const rates = await getFxRates();
-  const rows = await db
-    .select({
-      productId: products.id,
-      productSlug: products.slug,
-      productTitle: products.title,
-      publishedAt: products.published_at,
-      priceCents: variants.price_cents,
-      compareAtCents: variants.compare_at_price_cents,
-      stockAvailable: inventory.stock_available,
-      trackInventory: variants.track_inventory,
-      allowBackorder: variants.allow_backorder,
-    })
-    .from(products)
-    .innerJoin(variants, eq(variants.product_id, products.id))
-    .leftJoin(inventory, eq(inventory.variant_id, variants.id))
-    .where(eq(products.status, "active"))
-    .orderBy(products.title, variants.position);
+  const productList = await getActiveProductCards();
 
-  if (rows.length === 0) {
+  if (productList.length === 0) {
     return (
       <SetupNotice
         title={t.setup.emptyTitle}
@@ -62,61 +43,6 @@ export default async function ShopPage() {
       />
     );
   }
-
-  const productIds = Array.from(new Set(rows.map((r) => r.productId)));
-
-  const imageRows = await db
-    .select({
-      productId: productImages.product_id,
-      storagePath: productImages.storage_path,
-      altText: productImages.alt_text,
-      position: productImages.position,
-    })
-    .from(productImages)
-    .where(inArray(productImages.product_id, productIds))
-    .orderBy(
-      productImages.product_id,
-      productImages.position,
-      productImages.created_at,
-    );
-
-  const primaryImages = new Map<
-    string,
-    { storagePath: string; altText: string | null }
-  >();
-  for (const img of imageRows) {
-    if (!primaryImages.has(img.productId)) {
-      primaryImages.set(img.productId, {
-        storagePath: img.storagePath,
-        altText: img.altText,
-      });
-    }
-  }
-
-  const grouped = new Map<string, ProductCardData>();
-  for (const row of rows) {
-    let entry = grouped.get(row.productId);
-    if (!entry) {
-      entry = {
-        id: row.productId,
-        slug: row.productSlug,
-        title: row.productTitle,
-        publishedAt: row.publishedAt,
-        primaryImage: primaryImages.get(row.productId),
-        variants: [],
-      };
-      grouped.set(row.productId, entry);
-    }
-    entry.variants.push({
-      priceCents: row.priceCents,
-      compareAtCents: row.compareAtCents,
-      stockAvailable: row.stockAvailable,
-      trackInventory: row.trackInventory,
-      allowBackorder: row.allowBackorder,
-    });
-  }
-
-  const productList = Array.from(grouped.values());
 
   return (
     <div className="space-y-8 pb-12">
