@@ -25,7 +25,7 @@ export type AdminOrderErrorCode =
 export class AdminOrderError extends Error {
   readonly code: AdminOrderErrorCode;
 
-  constructor(message: string, code: AdminOrderErrorCode = "order_not_found") {
+  constructor(message: string, code: AdminOrderErrorCode) {
     super(message);
     this.name = "AdminOrderError";
     this.code = code;
