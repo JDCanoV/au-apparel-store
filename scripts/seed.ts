@@ -62,10 +62,15 @@ async function main() {
     return;
   }
 
+  // Las categorias iniciales las crea la migracion 0005.
   const [category] = await db
-    .insert(categories)
-    .values({ slug: "tops", name: "Tops", name_es: "Tops" })
-    .returning();
+    .select({ id: categories.id })
+    .from(categories)
+    .where(eq(categories.slug, "tops-blouses"))
+    .limit(1);
+  if (!category) {
+    throw new Error("Falta la categoria 'tops-blouses': aplica las migraciones antes del seed.");
+  }
 
   const [product] = await db
     .insert(products)
