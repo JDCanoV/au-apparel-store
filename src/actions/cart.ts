@@ -3,9 +3,11 @@
 import { revalidatePath } from "next/cache";
 import { and, eq } from "drizzle-orm";
 
+import { getExistingCart, getOrCreateCart } from "@/lib/cart";
 import { getDb } from "@/lib/db";
 import { cartItems, variants } from "@/lib/db/schema";
-import { getExistingCart, getOrCreateCart } from "@/lib/cart";
+import { cartMessages } from "@/lib/i18n/messages/cart";
+import { getLocale } from "@/lib/i18n/server";
 
 const MAX_QTY_PER_LINE = 20;
 
@@ -15,6 +17,8 @@ function normalizeQuantity(value: number): number {
 }
 
 export async function addToCart(variantId: string, quantity = 1) {
+  const locale = await getLocale();
+  const t = cartMessages[locale];
   const db = getDb();
   const qty = normalizeQuantity(quantity);
 
@@ -24,7 +28,7 @@ export async function addToCart(variantId: string, quantity = 1) {
     .where(and(eq(variants.id, variantId), eq(variants.status, "active")))
     .limit(1);
 
-  if (!variant) throw new Error("La variante no existe o no está disponible.");
+  if (!variant) throw new Error(t.errors.variantUnavailable);
 
   const cart = await getOrCreateCart();
 
@@ -58,8 +62,10 @@ export async function addToCart(variantId: string, quantity = 1) {
 
 /** Verifica que la línea pertenezca al carrito del visitante actual. */
 async function assertItemOwnership(itemId: string): Promise<string> {
+  const locale = await getLocale();
+  const t = cartMessages[locale];
   const cart = await getExistingCart();
-  if (!cart) throw new Error("No hay carrito activo.");
+  if (!cart) throw new Error(t.errors.noActiveCart);
 
   const [item] = await db()
     .select({ id: cartItems.id })
@@ -67,7 +73,7 @@ async function assertItemOwnership(itemId: string): Promise<string> {
     .where(and(eq(cartItems.id, itemId), eq(cartItems.cart_id, cart.id)))
     .limit(1);
 
-  if (!item) throw new Error("El ítem no pertenece a tu carrito.");
+  if (!item) throw new Error(t.errors.itemNotBelong);
   return cart.id;
 }
 
@@ -99,11 +105,4 @@ export async function removeCartItem(itemId: string) {
   await db().delete(cartItems).where(eq(cartItems.id, itemId));
   revalidatePath("/cart");
   revalidatePath("/", "layout");
-}
-
-/** Wrapper para usar como `action` de un <form> en el Server Component. */
-export async function removeCartItemFormAction(formData: FormData) {
-  const itemId = String(formData.get("item_id") ?? "");
-  if (!itemId) return;
-  await removeCartItem(itemId);
 }
