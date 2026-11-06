@@ -3,14 +3,17 @@ import Link from "next/link";
 import { desc, eq, sql } from "drizzle-orm";
 import { z } from "zod";
 
-import { CreateProductForm } from "@/components/admin/ProductCatalogComponents";
+import {
+  AdminProductCard,
+  CreateProductForm,
+  ProductStatusBadge,
+} from "@/components/admin/ProductCatalogComponents";
 import { requireAdmin } from "@/lib/auth/admin";
 import { getDb } from "@/lib/db";
 import { inventory, products, variants } from "@/lib/db/schema";
 import { format } from "@/lib/i18n/format";
 import {
   adminCatalogMessages,
-  type AdminCatalogMessages,
 } from "@/lib/i18n/messages/admin-catalog";
 import { getLocale } from "@/lib/i18n/server";
 
@@ -29,35 +32,6 @@ const statusParamSchema = z
   .catch("all");
 
 type StatusFilter = z.infer<typeof statusParamSchema>;
-
-function renderStatusBadge(status: string, t: AdminCatalogMessages) {
-  switch (status) {
-    case "active":
-      return (
-        <span className="inline-flex items-center rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-medium text-emerald-800 border border-emerald-300">
-          {t.statusBadge.active}
-        </span>
-      );
-    case "draft":
-      return (
-        <span className="inline-flex items-center rounded-full bg-surface px-2.5 py-0.5 text-xs font-medium text-muted border border-line">
-          {t.statusBadge.draft}
-        </span>
-      );
-    case "archived":
-      return (
-        <span className="inline-flex items-center rounded-full bg-amber-50 px-2.5 py-0.5 text-xs font-medium text-amber-800 border border-amber-300">
-          {t.statusBadge.archived}
-        </span>
-      );
-    default:
-      return (
-        <span className="inline-flex items-center rounded-full bg-surface px-2.5 py-0.5 text-xs font-medium text-muted border border-line">
-          {status}
-        </span>
-      );
-  }
-}
 
 export default async function AdminProductsPage({
   searchParams,
@@ -130,7 +104,7 @@ export default async function AdminProductsPage({
             <Link
               key={tab.value}
               href={`/admin/products?status=${tab.value}`}
-              className={`rounded-md px-3.5 py-1.5 text-xs font-semibold transition-colors ${
+              className={`inline-flex min-h-[44px] items-center justify-center rounded-md px-3.5 py-1.5 text-xs font-semibold transition-colors ${
                 isActive
                   ? "bg-brand text-white shadow-xs"
                   : "border border-line bg-surface text-ink hover:bg-line"
@@ -142,74 +116,88 @@ export default async function AdminProductsPage({
         })}
       </div>
 
-      {/* Tabla de productos */}
+      {/* Productos: tarjetas en móvil (< md) y tabla en escritorio (>= md) */}
       {productRows.length === 0 ? (
         <div className="rounded-lg border border-line bg-white p-8 text-center text-sm text-muted shadow-xs">
           {format(t.productsList.table.empty, { filter: currentFilter })}
         </div>
       ) : (
-        <div className="overflow-x-auto rounded-lg border border-line bg-white shadow-xs">
-          <table className="min-w-full divide-y divide-line text-left text-sm">
-            <thead className="bg-surface/50 text-xs font-semibold uppercase tracking-wider text-muted">
-              <tr>
-                <th scope="col" className="px-4 py-3">
-                  {t.productsList.table.title}
-                </th>
-                <th scope="col" className="px-4 py-3">
-                  {t.productsList.table.slug}
-                </th>
-                <th scope="col" className="px-4 py-3">
-                  {t.productsList.table.status}
-                </th>
-                <th scope="col" className="px-4 py-3 text-center">
-                  {t.productsList.table.variants}
-                </th>
-                <th scope="col" className="px-4 py-3 text-center">
-                  {t.productsList.table.availableStock}
-                </th>
-                <th scope="col" className="px-4 py-3 text-right">
-                  {t.productsList.table.action}
-                </th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-line bg-white">
-              {productRows.map((product) => {
-                return (
-                  <tr key={product.id} className="hover:bg-surface/40 transition-colors">
-                    <td className="px-4 py-3">
-                      <Link
-                        href={`/admin/products/${product.id}`}
-                        className="font-medium text-ink underline hover:text-brand"
-                      >
-                        {product.title}
-                      </Link>
-                    </td>
-                    <td className="whitespace-nowrap px-4 py-3 font-mono text-xs text-muted">
-                      {product.slug}
-                    </td>
-                    <td className="whitespace-nowrap px-4 py-3">
-                      {renderStatusBadge(product.status, t)}
-                    </td>
-                    <td className="whitespace-nowrap px-4 py-3 text-center text-ink">
-                      {Number(product.variantCount)}
-                    </td>
-                    <td className="whitespace-nowrap px-4 py-3 text-center font-mono font-medium text-ink">
-                      {Number(product.totalAvailableStock)}
-                    </td>
-                    <td className="whitespace-nowrap px-4 py-3 text-right text-xs">
-                      <Link
-                        href={`/admin/products/${product.id}`}
-                        className="font-medium text-brand hover:underline"
-                      >
-                        {t.productsList.table.edit}
-                      </Link>
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
+        <>
+          {/* Vista móvil (< md): lista de tarjetas */}
+          <div className="space-y-3 md:hidden">
+            {productRows.map((product) => (
+              <AdminProductCard
+                key={product.id}
+                product={product}
+                t={t}
+              />
+            ))}
+          </div>
+
+          {/* Vista escritorio (>= md): tabla */}
+          <div className="hidden md:block overflow-x-auto rounded-lg border border-line bg-white shadow-xs">
+            <table className="min-w-full divide-y divide-line text-left text-sm">
+              <thead className="bg-surface/50 text-xs font-semibold uppercase tracking-wider text-muted">
+                <tr>
+                  <th scope="col" className="px-4 py-3">
+                    {t.productsList.table.title}
+                  </th>
+                  <th scope="col" className="px-4 py-3">
+                    {t.productsList.table.slug}
+                  </th>
+                  <th scope="col" className="px-4 py-3">
+                    {t.productsList.table.status}
+                  </th>
+                  <th scope="col" className="px-4 py-3 text-center">
+                    {t.productsList.table.variants}
+                  </th>
+                  <th scope="col" className="px-4 py-3 text-center">
+                    {t.productsList.table.availableStock}
+                  </th>
+                  <th scope="col" className="px-4 py-3 text-right">
+                    {t.productsList.table.action}
+                  </th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-line bg-white">
+                {productRows.map((product) => {
+                  return (
+                    <tr key={product.id} className="hover:bg-surface/40 transition-colors">
+                      <td className="px-4 py-3">
+                        <Link
+                          href={`/admin/products/${product.id}`}
+                          className="font-medium text-ink underline hover:text-brand"
+                        >
+                          {product.title}
+                        </Link>
+                      </td>
+                      <td className="whitespace-nowrap px-4 py-3 font-mono text-xs text-muted">
+                        {product.slug}
+                      </td>
+                      <td className="whitespace-nowrap px-4 py-3">
+                        <ProductStatusBadge status={product.status} t={t} />
+                      </td>
+                      <td className="whitespace-nowrap px-4 py-3 text-center text-ink">
+                        {Number(product.variantCount)}
+                      </td>
+                      <td className="whitespace-nowrap px-4 py-3 text-center font-mono font-medium text-ink">
+                        {Number(product.totalAvailableStock)}
+                      </td>
+                      <td className="whitespace-nowrap px-4 py-3 text-right text-xs">
+                        <Link
+                          href={`/admin/products/${product.id}`}
+                          className="font-medium text-brand hover:underline"
+                        >
+                          {t.productsList.table.edit}
+                        </Link>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        </>
       )}
     </div>
   );
