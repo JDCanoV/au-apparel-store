@@ -16,65 +16,72 @@ import {
   shippingZones,
   stockReservations,
 } from "@/lib/db/schema";
+import { checkoutMessages, type CheckoutMessages } from "@/lib/i18n/messages/checkout";
+import { format, getLocale } from "@/lib/i18n/server";
 import { calcOrderTotals, gstFromInclusiveCents } from "@/lib/money";
 import { resolveShippingZone, shippingConfigFromZone } from "@/lib/shipping";
 
 const AU_STATES = ["NSW", "VIC", "QLD", "WA", "SA", "TAS", "ACT", "NT"] as const;
 
-const transferCheckoutSchema = z
-  .object({
-    customer_name: z.string().trim().min(1, "Ingresá tu nombre completo"),
-    email: z.string().trim().email("Ingresá un email válido"),
-    whatsapp: z
-      .string()
-      .trim()
-      .regex(
-        /^\+[1-9]\d{6,14}$/,
-        "Ingresá un número de WhatsApp válido en formato E.164 (ej: +61412345678)",
-      ),
-    country: z.string().trim().length(2, "El código de país debe ser ISO-2").toUpperCase(),
-    first_name: z.string().trim().min(1, "Ingresá tu nombre"),
-    last_name: z.string().trim().min(1, "Ingresá tu apellido"),
-    line1: z.string().trim().min(1, "Ingresá la dirección"),
-    line2: z.string().trim().optional(),
-    suburb: z.string().trim().optional(),
-    city: z.string().trim().optional(),
-    state: z.string().trim().optional(),
-    postcode: z.string().trim().optional(),
-    shipping_method: z.enum(["standard", "express"], {
-      message: "Seleccioná un método de envío válido",
-    }),
-  })
-  .superRefine((data, ctx) => {
-    // suburb o city: al menos uno debe tener contenido
-    if (!data.suburb && !data.city) {
-      ctx.addIssue({
-        code: z.ZodIssueCode.custom,
-        path: ["suburb"],
-        message: "Ingresá tu suburbio o ciudad",
-      });
-    }
-
-    if (data.country === "AU") {
-      const stateUpper = (data.state ?? "").trim().toUpperCase();
-      if (!AU_STATES.includes(stateUpper as (typeof AU_STATES)[number])) {
+function createTransferCheckoutSchema(t: CheckoutMessages) {
+  return z
+    .object({
+      customer_name: z.string().trim().min(1, t.validation.customerNameRequired),
+      email: z.string().trim().email(t.validation.emailInvalid),
+      whatsapp: z
+        .string()
+        .trim()
+        .regex(
+          /^\+[1-9]\d{6,14}$/,
+          t.validation.whatsappInvalid,
+        ),
+      country: z.string().trim().length(2, t.validation.countryIsoInvalid).toUpperCase(),
+      first_name: z.string().trim().min(1, t.validation.firstNameRequired),
+      last_name: z.string().trim().min(1, t.validation.lastNameRequired),
+      line1: z.string().trim().min(1, t.validation.line1Required),
+      line2: z.string().trim().optional(),
+      suburb: z.string().trim().optional(),
+      city: z.string().trim().optional(),
+      state: z.string().trim().optional(),
+      postcode: z.string().trim().optional(),
+      shipping_method: z.enum(["standard", "express"], {
+        message: t.validation.shippingMethodInvalid,
+      }),
+    })
+    .superRefine((data, ctx) => {
+      // suburb o city: al menos uno debe tener contenido
+      if (!data.suburb && !data.city) {
         ctx.addIssue({
           code: z.ZodIssueCode.custom,
-          path: ["state"],
-          message: `El estado para Australia es obligatorio y debe ser uno de: ${AU_STATES.join(", ")}`,
+          path: ["suburb"],
+          message: t.validation.suburbOrCityRequired,
         });
       }
-      if (!/^\d{4}$/.test((data.postcode ?? "").trim())) {
-        ctx.addIssue({
-          code: z.ZodIssueCode.custom,
-          path: ["postcode"],
-          message: "El código postal para Australia es obligatorio y debe tener 4 dígitos",
-        });
-      }
-    }
-  });
 
-export type TransferCheckoutInput = z.infer<typeof transferCheckoutSchema>;
+      if (data.country === "AU") {
+        const stateUpper = (data.state ?? "").trim().toUpperCase();
+        if (!AU_STATES.includes(stateUpper as (typeof AU_STATES)[number])) {
+          ctx.addIssue({
+            code: z.ZodIssueCode.custom,
+            path: ["state"],
+            message: format(t.validation.stateAuRequired, {
+              states: AU_STATES.join(", "),
+            }),
+          });
+        }
+        if (!/^\d{4}$/.test((data.postcode ?? "").trim())) {
+          ctx.addIssue({
+            code: z.ZodIssueCode.custom,
+            path: ["postcode"],
+            message: t.validation.postcodeAuRequired,
+          });
+        }
+      }
+    });
+}
+
+const baseSchema = createTransferCheckoutSchema(checkoutMessages.en);
+export type TransferCheckoutInput = z.infer<typeof baseSchema>;
 
 export type TransferCheckoutState = {
   error?: string;
@@ -85,6 +92,10 @@ export async function placeTransferOrder(
   _prevState: TransferCheckoutState,
   formData: FormData,
 ): Promise<TransferCheckoutState> {
+  const locale = await getLocale();
+  const t = checkoutMessages[locale];
+  const schema = createTransferCheckoutSchema(t);
+
   const rawData = {
     customer_name: String(formData.get("customer_name") ?? "").trim(),
     email: String(formData.get("email") ?? "").trim(),
@@ -101,7 +112,7 @@ export async function placeTransferOrder(
     shipping_method: String(formData.get("shipping_method") ?? "standard").trim(),
   };
 
-  const parsed = transferCheckoutSchema.safeParse(rawData);
+  const parsed = schema.safeParse(rawData);
   if (!parsed.success) {
     const fieldErrors: Record<string, string> = {};
     for (const issue of parsed.error.issues) {
@@ -111,7 +122,7 @@ export async function placeTransferOrder(
       }
     }
     return {
-      error: "Por favor revisá los datos ingresados en el formulario.",
+      error: t.errors.formInvalid,
       fieldErrors,
     };
   }
@@ -121,12 +132,12 @@ export async function placeTransferOrder(
 
   const cart = await getExistingCart();
   if (!cart) {
-    return { error: "Tu carrito está vacío." };
+    return { error: t.errors.emptyCart };
   }
 
   const lines = await getCartDetailed(cart.id);
   if (lines.length === 0) {
-    return { error: "Tu carrito está vacío." };
+    return { error: t.errors.emptyCart };
   }
 
   // Validación temprana de stock en aplicación
@@ -135,7 +146,11 @@ export async function placeTransferOrder(
     const available = line.stockAvailable ?? 0;
     if (available < line.quantity) {
       return {
-        error: `Sin stock suficiente de ${line.productTitle} (${line.variantTitle}). Disponible: ${available}.`,
+        error: format(t.errors.stockUnavailable, {
+          product: line.productTitle,
+          variant: line.variantTitle,
+          count: available,
+        }),
       };
     }
   }
@@ -149,9 +164,9 @@ export async function placeTransferOrder(
   const matchedZone = resolveShippingZone(zones, input.country);
   if (!matchedZone) {
     return {
-      error: "No hay cobertura de envío para el país seleccionado.",
+      error: t.errors.noShippingCoverage,
       fieldErrors: {
-        country: "No hay cobertura de envío para el país seleccionado.",
+        country: t.errors.noShippingCoverage,
       },
     };
   }
@@ -161,9 +176,9 @@ export async function placeTransferOrder(
   // Si express es null en la zona, rechazar express antes de calcular totales
   if (input.shipping_method === "express" && !expressAvailable) {
     return {
-      error: "El envío Express no está disponible para este destino.",
+      error: t.errors.expressNotAvailable,
       fieldErrors: {
-        shipping_method: "El envío Express no está disponible para este destino.",
+        shipping_method: t.errors.expressNotAvailable,
       },
     };
   }
@@ -293,8 +308,7 @@ export async function placeTransferOrder(
     const errorMsg = `${err instanceof Error ? err.message : String(err)} ${cause instanceof Error ? cause.message : ""}`;
     if (errorMsg.includes("STOCK_INSUFICIENTE")) {
       return {
-        error:
-          "Sin stock suficiente para completar la compra. Actualizá el carrito e intentá de nuevo.",
+        error: t.errors.stockInsufficient,
       };
     }
     throw err;
