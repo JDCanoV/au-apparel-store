@@ -64,7 +64,7 @@ async function main() {
 
   const [category] = await db
     .insert(categories)
-    .values({ slug: "tops", name: "Tops" })
+    .values({ slug: "tops", name: "Tops", name_es: "Tops" })
     .returning();
 
   const [product] = await db

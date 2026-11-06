@@ -59,6 +59,7 @@ create table categories (
   parent_id   uuid references categories(id) on delete set null,
   slug        text not null unique,
   name        text not null,
+  name_es     text,
   description text,
   position    integer not null default 0,
   is_active   boolean not null default true,
