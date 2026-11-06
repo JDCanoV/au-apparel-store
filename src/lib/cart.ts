@@ -3,6 +3,7 @@ import { and, eq } from "drizzle-orm";
 
 import { getDb } from "@/lib/db";
 import { cartItems, carts, inventory, products, variants } from "@/lib/db/schema";
+import { isDbConfigured } from "@/lib/env";
 
 export const CART_COOKIE = "cart_token";
 const CART_COOKIE_MAX_AGE = 60 * 60 * 24 * 30; // 30 días
@@ -72,3 +73,24 @@ export async function getCartDetailed(cartId: string) {
 }
 
 export type CartLineDetail = Awaited<ReturnType<typeof getCartDetailed>>[number];
+
+/**
+ * Total de unidades en el carrito activo del visitante, o 0 si no hay DB o carrito.
+ */
+export async function getCartItemCount(): Promise<number> {
+  if (!isDbConfigured) return 0;
+  try {
+    const cart = await getExistingCart();
+    if (!cart) return 0;
+
+    const db = getDb();
+    const items = await db
+      .select({ quantity: cartItems.quantity })
+      .from(cartItems)
+      .where(eq(cartItems.cart_id, cart.id));
+
+    return items.reduce((sum, item) => sum + (item.quantity ?? 0), 0);
+  } catch {
+    return 0;
+  }
+}

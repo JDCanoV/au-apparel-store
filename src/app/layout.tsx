@@ -1,61 +1,76 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import { Cormorant_Garamond, Poppins, Rubik } from "next/font/google";
 
 import "./globals.css";
-import { isDbConfigured } from "@/lib/env";
+import { SiteFooter } from "@/components/layout/SiteFooter";
+import { SiteHeader } from "@/components/layout/SiteHeader";
+import { WhatsAppButton } from "@/components/layout/WhatsAppButton";
+import { getCartItemCount } from "@/lib/cart";
+import { commonMessages } from "@/lib/i18n/messages/common";
+import { getLocale } from "@/lib/i18n/server";
+
+const poppins = Poppins({
+  subsets: ["latin"],
+  weight: ["300", "400", "500", "600"],
+  variable: "--font-sans",
+  display: "swap",
+});
+
+const rubik = Rubik({
+  subsets: ["latin"],
+  weight: ["400", "500"],
+  variable: "--font-display",
+  display: "swap",
+});
+
+const cormorantGaramond = Cormorant_Garamond({
+  subsets: ["latin"],
+  weight: ["500"],
+  variable: "--font-logo",
+  display: "swap",
+});
 
 export const metadata: Metadata = {
   title: { default: "AU Apparel", template: "%s | AU Apparel" },
   description: "Tienda online de indumentaria (Australia, AUD, GST incluido).",
 };
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: {
   children: React.ReactNode;
 }) {
-  const dbReady = isDbConfigured;
+  const locale = await getLocale();
+  const t = commonMessages[locale];
+  const cartCount = await getCartItemCount();
+  const htmlLang = locale === "en" ? "en-AU" : "es";
 
   return (
-    <html lang="en-AU">
-      <body className="flex min-h-screen flex-col">
-        <header className="border-b border-neutral-200 bg-white">
-          <nav className="mx-auto flex max-w-5xl items-center justify-between p-4">
-            <Link href="/" className="font-semibold tracking-tight">
-              AU Apparel
-            </Link>
-            <div className="flex gap-5 text-sm text-neutral-600">
-              <Link href="/shop" className="hover:text-neutral-900">
-                Shop
-              </Link>
-              <Link href="/cart" className="hover:text-neutral-900">
-                Cart
-              </Link>
-              <Link href="/admin" className="hover:text-neutral-900">
-                Admin
-              </Link>
-            </div>
-          </nav>
-        </header>
+    <html
+      lang={htmlLang}
+      className={`${poppins.variable} ${rubik.variable} ${cormorantGaramond.variable}`}
+    >
+      <body className="flex min-h-screen flex-col bg-white text-ink font-sans text-[14px] antialiased">
+        {/* Barra de anuncio arriba */}
+        <div className="bg-brand px-4 py-2 text-center text-xs tracking-wide text-white">
+          {t.announcement}
+        </div>
 
-        <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-8">{children}</main>
+        {/* Header blanco, sticky */}
+        <SiteHeader locale={locale} t={t} cartCount={cartCount} />
 
-        <footer className="border-t border-neutral-200 bg-white">
-          <div className="mx-auto max-w-5xl space-y-1 p-4 text-xs text-neutral-500">
-            {!dbReady && (
-              <p className="text-amber-600">
-                DATABASE_URL sin configurar: copiá <code>.env.example</code> a{" "}
-                <code>.env.local</code> para activar catálogo y checkout.
-              </p>
-            )}
-            {/* TODO(australia): renderizar desde store_settings (legal_name, abn) */}
-            <p>
-              Precios en AUD con GST incluido. ABN y razón social configurables en{" "}
-              <code>store_settings</code>.
-            </p>
-            <p>Returns &amp; refunds según Australian Consumer Law.</p>
+        {/* Main con wrapper mx-auto w-full max-w-7xl px-4 sm:px-6 py-8 */}
+        <main className="flex-1">
+          <div className="mx-auto w-full max-w-7xl px-4 sm:px-6 py-8">
+            {children}
           </div>
-        </footer>
+        </main>
+
+        {/* Footer */}
+        <SiteFooter t={t} />
+
+        {/* WhatsApp flotante */}
+        <WhatsAppButton ariaLabel={t.whatsapp.buttonLabel} />
       </body>
     </html>
   );
