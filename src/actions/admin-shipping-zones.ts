@@ -7,7 +7,12 @@ import { z } from "zod";
 import { requireAdmin } from "@/lib/auth/admin";
 import { getDb } from "@/lib/db";
 import { shippingZones } from "@/lib/db/schema";
-import { parseAudToCents } from "@/lib/money-input";
+import {
+  adminShippingMessages,
+  type AdminShippingMessages,
+} from "@/lib/i18n/messages/admin-shipping";
+import { format, getLocale } from "@/lib/i18n/server";
+import { MoneyInputError, parseAudToCents } from "@/lib/money-input";
 
 export type ShippingZoneActionState = {
   error?: string | null;
@@ -16,23 +21,25 @@ export type ShippingZoneActionState = {
   message?: string | null;
 } | null;
 
-const baseZoneSchema = z.object({
-  name: z
-    .string()
-    .trim()
-    .min(1, "El nombre es requerido")
-    .max(80, "El nombre no puede superar 80 caracteres"),
-  countries: z.string().default(""),
-  is_rest_of_world: z.boolean().default(false),
-  standard_price: z
-    .string()
-    .trim()
-    .min(1, "El monto estándar es requerido"),
-  express_price: z.string().trim().optional().default(""),
-  free_threshold_price: z.string().trim().optional().default(""),
-  position: z.coerce.number().int("La posición debe ser un número entero").default(0),
-  is_active: z.boolean().default(true),
-});
+function getBaseZoneSchema(t: AdminShippingMessages) {
+  return z.object({
+    name: z
+      .string()
+      .trim()
+      .min(1, t.actions.nameRequired)
+      .max(80, t.actions.nameTooLong),
+    countries: z.string().default(""),
+    is_rest_of_world: z.boolean().default(false),
+    standard_price: z
+      .string()
+      .trim()
+      .min(1, t.actions.standardRequired),
+    express_price: z.string().trim().optional().default(""),
+    free_threshold_price: z.string().trim().optional().default(""),
+    position: z.coerce.number().int(t.actions.positionInteger).default(0),
+    is_active: z.boolean().default(true),
+  });
+}
 
 function parseCountries(raw: unknown): string[] {
   if (typeof raw !== "string") return [];
@@ -87,7 +94,23 @@ function isRestOfWorldConflict(err: unknown): boolean {
   );
 }
 
-function validateZoneInput(formData: FormData): {
+function translateMoneyError(
+  err: unknown,
+  fallbackMsg: string,
+  t: AdminShippingMessages,
+): string {
+  if (err instanceof MoneyInputError) {
+    if (err.code === "EMPTY") return t.actions.moneyEmpty;
+    if (err.code === "INVALID_FORMAT") return t.actions.moneyInvalidFormat;
+    if (err.code === "TOO_LARGE") return t.actions.moneyTooLarge;
+  }
+  return err instanceof Error ? err.message : fallbackMsg;
+}
+
+function validateZoneInput(
+  formData: FormData,
+  t: AdminShippingMessages,
+): {
   data?: {
     name: string;
     countries: string[];
@@ -104,7 +127,7 @@ function validateZoneInput(formData: FormData): {
   };
 } {
   const extracted = extractFormData(formData);
-  const parsed = baseZoneSchema.safeParse(extracted);
+  const parsed = getBaseZoneSchema(t).safeParse(extracted);
 
   if (!parsed.success) {
     const fieldErrors: Record<string, string[]> = {};
@@ -115,7 +138,7 @@ function validateZoneInput(formData: FormData): {
     }
     return {
       errors: {
-        error: "Por favor corrige los errores del formulario",
+        error: t.actions.fixFormErrors,
         fieldErrors,
       },
     };
@@ -127,16 +150,14 @@ function validateZoneInput(formData: FormData): {
   for (const code of parsedCountries) {
     if (!/^[A-Z]{2}$/.test(code)) {
       fieldErrors.countries = [
-        `El código "${code}" no es válido. Debe ser un código ISO-2 de 2 letras mayúsculas (ej. AU, NZ).`,
+        format(t.actions.invalidCountryCode, { code }),
       ];
       break;
     }
   }
 
   if (!parsed.data.is_rest_of_world && parsedCountries.length === 0) {
-    fieldErrors.countries = [
-      "Una zona que no es Resto del mundo debe tener al menos un país.",
-    ];
+    fieldErrors.countries = [t.actions.countryRequiredIfNotRest];
   }
 
   let standardCents = 0;
@@ -144,7 +165,7 @@ function validateZoneInput(formData: FormData): {
     standardCents = parseAudToCents(parsed.data.standard_price);
   } catch (err: unknown) {
     fieldErrors.standard_price = [
-      err instanceof Error ? err.message : "Monto estándar en AUD inválido",
+      translateMoneyError(err, t.actions.standardPriceInvalid, t),
     ];
   }
 
@@ -154,7 +175,7 @@ function validateZoneInput(formData: FormData): {
       expressCents = parseAudToCents(parsed.data.express_price);
     } catch (err: unknown) {
       fieldErrors.express_price = [
-        err instanceof Error ? err.message : "Monto express en AUD inválido",
+        translateMoneyError(err, t.actions.expressPriceInvalid, t),
       ];
     }
   }
@@ -165,7 +186,7 @@ function validateZoneInput(formData: FormData): {
       freeThresholdCents = parseAudToCents(parsed.data.free_threshold_price);
     } catch (err: unknown) {
       fieldErrors.free_threshold_price = [
-        err instanceof Error ? err.message : "Monto de envío gratis en AUD inválido",
+        translateMoneyError(err, t.actions.freeThresholdInvalid, t),
       ];
     }
   }
@@ -173,7 +194,7 @@ function validateZoneInput(formData: FormData): {
   if (Object.keys(fieldErrors).length > 0) {
     return {
       errors: {
-        error: "Por favor corrige los errores del formulario",
+        error: t.actions.fixFormErrors,
         fieldErrors,
       },
     };
@@ -202,15 +223,17 @@ export async function createZoneAction(
   formData: FormData,
 ): Promise<ShippingZoneActionState> {
   await requireAdmin();
+  const locale = await getLocale();
+  const t = adminShippingMessages[locale];
 
-  const validated = validateZoneInput(formData);
+  const validated = validateZoneInput(formData, t);
   if (validated.errors) {
     return validated.errors;
   }
 
   const { data } = validated;
   if (!data) {
-    return { error: "Datos del formulario incompletos." };
+    return { error: t.actions.incompleteData };
   }
 
   try {
@@ -231,24 +254,21 @@ export async function createZoneAction(
 
     return {
       success: true,
-      message: "Zona de envío creada exitosamente.",
+      message: t.actions.createdSuccess,
     };
   } catch (err: unknown) {
     if (isRestOfWorldConflict(err)) {
       return {
-        error:
-          "Ya existe una zona configurada como Resto del mundo. Solo una zona puede ser Resto del mundo.",
+        error: t.actions.restOfWorldConflict,
         fieldErrors: {
-          is_rest_of_world: [
-            "Ya existe una zona configurada como Resto del mundo.",
-          ],
+          is_rest_of_world: [t.actions.restOfWorldConflict],
         },
       };
     }
 
     console.error("Error creating shipping zone:", err);
     return {
-      error: "No se pudo crear la zona de envío. Intenta nuevamente.",
+      error: t.actions.createError,
     };
   }
 }
@@ -262,21 +282,23 @@ export async function updateZoneAction(
   formData: FormData,
 ): Promise<ShippingZoneActionState> {
   await requireAdmin();
+  const locale = await getLocale();
+  const t = adminShippingMessages[locale];
 
   const id = String(formData.get("id") ?? "").trim();
-  const idValidation = z.string().uuid("ID de zona inválido").safeParse(id);
+  const idValidation = z.string().uuid(t.actions.invalidZoneId).safeParse(id);
   if (!idValidation.success) {
-    return { error: idValidation.error.issues[0]?.message ?? "ID inválido" };
+    return { error: idValidation.error.issues[0]?.message ?? t.actions.invalidZoneId };
   }
 
-  const validated = validateZoneInput(formData);
+  const validated = validateZoneInput(formData, t);
   if (validated.errors) {
     return validated.errors;
   }
 
   const { data } = validated;
   if (!data) {
-    return { error: "Datos del formulario incompletos." };
+    return { error: t.actions.incompleteData };
   }
 
   try {
@@ -298,7 +320,7 @@ export async function updateZoneAction(
       .returning();
 
     if (result.length === 0) {
-      return { error: "La zona de envío no fue encontrada." };
+      return { error: t.actions.zoneNotFound };
     }
 
     revalidatePath("/admin/shipping");
@@ -307,24 +329,21 @@ export async function updateZoneAction(
 
     return {
       success: true,
-      message: "Zona de envío actualizada exitosamente.",
+      message: t.actions.updatedSuccess,
     };
   } catch (err: unknown) {
     if (isRestOfWorldConflict(err)) {
       return {
-        error:
-          "Ya existe una zona configurada como Resto del mundo. Solo una zona puede ser Resto del mundo.",
+        error: t.actions.restOfWorldConflict,
         fieldErrors: {
-          is_rest_of_world: [
-            "Ya existe una zona configurada como Resto del mundo.",
-          ],
+          is_rest_of_world: [t.actions.restOfWorldConflict],
         },
       };
     }
 
     console.error("Error updating shipping zone:", err);
     return {
-      error: "No se pudo actualizar la zona de envío. Intenta nuevamente.",
+      error: t.actions.updateError,
     };
   }
 }

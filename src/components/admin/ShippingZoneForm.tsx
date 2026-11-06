@@ -8,6 +8,7 @@ import {
   updateZoneAction,
   type ShippingZoneActionState,
 } from "@/actions/admin-shipping-zones";
+import type { AdminShippingMessages } from "@/lib/i18n/messages/admin-shipping";
 import { formatCentsToAudInput } from "@/lib/money-input";
 
 export interface ShippingZoneFormData {
@@ -24,9 +25,10 @@ export interface ShippingZoneFormData {
 
 interface ShippingZoneFormProps {
   zone?: ShippingZoneFormData | null;
+  t: AdminShippingMessages;
 }
 
-export function ShippingZoneForm({ zone }: ShippingZoneFormProps) {
+export function ShippingZoneForm({ zone, t }: ShippingZoneFormProps) {
   const isEdit = Boolean(zone?.id);
   const formRef = useRef<HTMLFormElement>(null);
 
@@ -59,15 +61,15 @@ export function ShippingZoneForm({ zone }: ShippingZoneFormProps) {
           className="rounded-md border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-800"
           role="status"
         >
-          {state.message || "Zona guardada exitosamente."}
+          {state.message || t.form.defaultSuccessMessage}
         </div>
       )}
 
       <div className="grid grid-cols-1 gap-6 sm:grid-cols-2">
         {/* Nombre */}
         <div className="sm:col-span-2">
-          <label htmlFor="name" className="block text-sm font-medium text-neutral-900">
-            Nombre de la zona <span className="text-red-500">*</span>
+          <label htmlFor="name" className="block text-xs font-medium uppercase tracking-wider text-muted">
+            {t.form.nameLabel} <span className="text-red-500">*</span>
           </label>
           <input
             id="name"
@@ -77,8 +79,8 @@ export function ShippingZoneForm({ zone }: ShippingZoneFormProps) {
             maxLength={80}
             defaultValue={zone?.name ?? ""}
             disabled={isPending}
-            placeholder="Ej: Australia, Nueva Zelanda, Europa"
-            className="mt-1 block w-full rounded-md border border-neutral-300 px-3 py-2 text-sm text-neutral-900 shadow-xs focus:border-neutral-900 focus:outline-hidden focus:ring-1 focus:ring-neutral-900 disabled:opacity-50"
+            placeholder={t.form.namePlaceholder}
+            className="mt-1 block min-h-[44px] w-full rounded-md border border-line bg-white px-3 py-2 text-sm text-ink shadow-xs focus:border-brand focus:outline-hidden focus:ring-1 focus:ring-brand disabled:opacity-50"
           />
           {state?.fieldErrors?.name?.[0] && (
             <p className="mt-1 text-xs text-red-600">{state.fieldErrors.name[0]}</p>
@@ -87,8 +89,8 @@ export function ShippingZoneForm({ zone }: ShippingZoneFormProps) {
 
         {/* Países */}
         <div className="sm:col-span-2">
-          <label htmlFor="countries" className="block text-sm font-medium text-neutral-900">
-            Países (códigos ISO-2)
+          <label htmlFor="countries" className="block text-xs font-medium uppercase tracking-wider text-muted">
+            {t.form.countriesLabel}
           </label>
           <input
             id="countries"
@@ -96,11 +98,11 @@ export function ShippingZoneForm({ zone }: ShippingZoneFormProps) {
             type="text"
             defaultValue={zone?.countries?.join(", ") ?? ""}
             disabled={isPending}
-            placeholder="Ej: AU, NZ, US, GB"
-            className="mt-1 block w-full rounded-md border border-neutral-300 px-3 py-2 text-sm text-neutral-900 shadow-xs focus:border-neutral-900 focus:outline-hidden focus:ring-1 focus:ring-neutral-900 disabled:opacity-50"
+            placeholder={t.form.countriesPlaceholder}
+            className="mt-1 block min-h-[44px] w-full rounded-md border border-line bg-white px-3 py-2 text-sm text-ink shadow-xs focus:border-brand focus:outline-hidden focus:ring-1 focus:ring-brand disabled:opacity-50"
           />
-          <p className="mt-1 text-xs text-neutral-500">
-            Códigos de 2 letras mayúsculas separados por coma. Obligatorio si no es Resto del mundo.
+          <p className="mt-1 text-xs text-muted">
+            {t.form.countriesHelp}
           </p>
           {state?.fieldErrors?.countries?.[0] && (
             <p className="mt-1 text-xs text-red-600">{state.fieldErrors.countries[0]}</p>
@@ -116,15 +118,15 @@ export function ShippingZoneForm({ zone }: ShippingZoneFormProps) {
               type="checkbox"
               defaultChecked={zone?.is_rest_of_world ?? false}
               disabled={isPending}
-              className="h-4 w-4 rounded border-neutral-300 text-neutral-900 focus:ring-neutral-900"
+              className="h-4 w-4 rounded border-line text-brand focus:ring-brand"
             />
           </div>
           <div className="text-sm">
-            <label htmlFor="is_rest_of_world" className="font-medium text-neutral-900">
-              ¿Es la zona &quot;Resto del mundo&quot;?
+            <label htmlFor="is_rest_of_world" className="font-medium text-ink cursor-pointer">
+              {t.form.restOfWorldLabel}
             </label>
-            <p className="text-xs text-neutral-500">
-              Solo puede existir una zona activa como Resto del mundo. Servirá de respaldo para países no listados explícitamente.
+            <p className="text-xs text-muted">
+              {t.form.restOfWorldHelp}
             </p>
             {state?.fieldErrors?.is_rest_of_world?.[0] && (
               <p className="mt-1 text-xs text-red-600">
@@ -136,11 +138,11 @@ export function ShippingZoneForm({ zone }: ShippingZoneFormProps) {
 
         {/* Envío Estándar */}
         <div>
-          <label htmlFor="standard_price" className="block text-sm font-medium text-neutral-900">
-            Envío Estándar (AUD) <span className="text-red-500">*</span>
+          <label htmlFor="standard_price" className="block text-xs font-medium uppercase tracking-wider text-muted">
+            {t.form.standardPriceLabel} <span className="text-red-500">*</span>
           </label>
           <div className="relative mt-1">
-            <span className="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3 text-sm text-neutral-500">
+            <span className="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3 text-sm text-muted">
               $
             </span>
             <input
@@ -150,11 +152,11 @@ export function ShippingZoneForm({ zone }: ShippingZoneFormProps) {
               required
               defaultValue={zone ? formatCentsToAudInput(zone.standard_cents) : ""}
               disabled={isPending}
-              placeholder="9.95"
-              className="block w-full rounded-md border border-neutral-300 pl-7 pr-3 py-2 text-sm text-neutral-900 shadow-xs focus:border-neutral-900 focus:outline-hidden focus:ring-1 focus:ring-neutral-900 disabled:opacity-50"
+              placeholder={t.form.standardPricePlaceholder}
+              className="block min-h-[44px] w-full rounded-md border border-line bg-white pl-7 pr-3 py-2 text-sm text-ink shadow-xs focus:border-brand focus:outline-hidden focus:ring-1 focus:ring-brand disabled:opacity-50"
             />
           </div>
-          <p className="mt-1 text-xs text-neutral-500">Monto en dólares (ej. 9.95 o 12.50).</p>
+          <p className="mt-1 text-xs text-muted">{t.form.standardPriceHelp}</p>
           {state?.fieldErrors?.standard_price?.[0] && (
             <p className="mt-1 text-xs text-red-600">{state.fieldErrors.standard_price[0]}</p>
           )}
@@ -162,11 +164,11 @@ export function ShippingZoneForm({ zone }: ShippingZoneFormProps) {
 
         {/* Envío Express */}
         <div>
-          <label htmlFor="express_price" className="block text-sm font-medium text-neutral-900">
-            Envío Express (AUD, opcional)
+          <label htmlFor="express_price" className="block text-xs font-medium uppercase tracking-wider text-muted">
+            {t.form.expressPriceLabel}
           </label>
           <div className="relative mt-1">
-            <span className="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3 text-sm text-neutral-500">
+            <span className="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3 text-sm text-muted">
               $
             </span>
             <input
@@ -175,11 +177,11 @@ export function ShippingZoneForm({ zone }: ShippingZoneFormProps) {
               type="text"
               defaultValue={zone ? formatCentsToAudInput(zone.express_cents) : ""}
               disabled={isPending}
-              placeholder="14.95"
-              className="block w-full rounded-md border border-neutral-300 pl-7 pr-3 py-2 text-sm text-neutral-900 shadow-xs focus:border-neutral-900 focus:outline-hidden focus:ring-1 focus:ring-neutral-900 disabled:opacity-50"
+              placeholder={t.form.expressPricePlaceholder}
+              className="block min-h-[44px] w-full rounded-md border border-line bg-white pl-7 pr-3 py-2 text-sm text-ink shadow-xs focus:border-brand focus:outline-hidden focus:ring-1 focus:ring-brand disabled:opacity-50"
             />
           </div>
-          <p className="mt-1 text-xs text-neutral-500">Dejar en blanco si no hay envío express.</p>
+          <p className="mt-1 text-xs text-muted">{t.form.expressPriceHelp}</p>
           {state?.fieldErrors?.express_price?.[0] && (
             <p className="mt-1 text-xs text-red-600">{state.fieldErrors.express_price[0]}</p>
           )}
@@ -187,11 +189,11 @@ export function ShippingZoneForm({ zone }: ShippingZoneFormProps) {
 
         {/* Envío Gratis */}
         <div>
-          <label htmlFor="free_threshold_price" className="block text-sm font-medium text-neutral-900">
-            Envío gratis a partir de (AUD, opcional)
+          <label htmlFor="free_threshold_price" className="block text-xs font-medium uppercase tracking-wider text-muted">
+            {t.form.freeThresholdPriceLabel}
           </label>
           <div className="relative mt-1">
-            <span className="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3 text-sm text-neutral-500">
+            <span className="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3 text-sm text-muted">
               $
             </span>
             <input
@@ -200,11 +202,11 @@ export function ShippingZoneForm({ zone }: ShippingZoneFormProps) {
               type="text"
               defaultValue={zone ? formatCentsToAudInput(zone.free_threshold_cents) : ""}
               disabled={isPending}
-              placeholder="150.00"
-              className="block w-full rounded-md border border-neutral-300 pl-7 pr-3 py-2 text-sm text-neutral-900 shadow-xs focus:border-neutral-900 focus:outline-hidden focus:ring-1 focus:ring-neutral-900 disabled:opacity-50"
+              placeholder={t.form.freeThresholdPricePlaceholder}
+              className="block min-h-[44px] w-full rounded-md border border-line bg-white pl-7 pr-3 py-2 text-sm text-ink shadow-xs focus:border-brand focus:outline-hidden focus:ring-1 focus:ring-brand disabled:opacity-50"
             />
           </div>
-          <p className="mt-1 text-xs text-neutral-500">Dejar en blanco si no aplica envío gratis.</p>
+          <p className="mt-1 text-xs text-muted">{t.form.freeThresholdPriceHelp}</p>
           {state?.fieldErrors?.free_threshold_price?.[0] && (
             <p className="mt-1 text-xs text-red-600">
               {state.fieldErrors.free_threshold_price[0]}
@@ -214,8 +216,8 @@ export function ShippingZoneForm({ zone }: ShippingZoneFormProps) {
 
         {/* Posición */}
         <div>
-          <label htmlFor="position" className="block text-sm font-medium text-neutral-900">
-            Posición (orden de evaluación)
+          <label htmlFor="position" className="block text-xs font-medium uppercase tracking-wider text-muted">
+            {t.form.positionLabel}
           </label>
           <input
             id="position"
@@ -224,10 +226,10 @@ export function ShippingZoneForm({ zone }: ShippingZoneFormProps) {
             step="1"
             defaultValue={zone?.position ?? 0}
             disabled={isPending}
-            placeholder="0"
-            className="mt-1 block w-full rounded-md border border-neutral-300 px-3 py-2 text-sm text-neutral-900 shadow-xs focus:border-neutral-900 focus:outline-hidden focus:ring-1 focus:ring-neutral-900 disabled:opacity-50"
+            placeholder={t.form.positionPlaceholder}
+            className="mt-1 block min-h-[44px] w-full rounded-md border border-line bg-white px-3 py-2 text-sm text-ink shadow-xs focus:border-brand focus:outline-hidden focus:ring-1 focus:ring-brand disabled:opacity-50"
           />
-          <p className="mt-1 text-xs text-neutral-500">Entero (0, 1, 2...) para ordenar las zonas.</p>
+          <p className="mt-1 text-xs text-muted">{t.form.positionHelp}</p>
           {state?.fieldErrors?.position?.[0] && (
             <p className="mt-1 text-xs text-red-600">{state.fieldErrors.position[0]}</p>
           )}
@@ -242,15 +244,15 @@ export function ShippingZoneForm({ zone }: ShippingZoneFormProps) {
               type="checkbox"
               defaultChecked={zone ? zone.is_active : true}
               disabled={isPending}
-              className="h-4 w-4 rounded border-neutral-300 text-neutral-900 focus:ring-neutral-900"
+              className="h-4 w-4 rounded border-line text-brand focus:ring-brand"
             />
           </div>
           <div className="text-sm">
-            <label htmlFor="is_active" className="font-medium text-neutral-900">
-              Zona activa
+            <label htmlFor="is_active" className="font-medium text-ink cursor-pointer">
+              {t.form.isActiveLabel}
             </label>
-            <p className="text-xs text-neutral-500">
-              Desmarca esta opción para desactivar la zona sin eliminar su historial.
+            <p className="text-xs text-muted">
+              {t.form.isActiveHelp}
             </p>
             {state?.fieldErrors?.is_active?.[0] && (
               <p className="mt-1 text-xs text-red-600">{state.fieldErrors.is_active[0]}</p>
@@ -259,13 +261,13 @@ export function ShippingZoneForm({ zone }: ShippingZoneFormProps) {
         </div>
       </div>
 
-      <div className="flex items-center justify-between border-t border-neutral-200 pt-5">
+      <div className="flex flex-wrap items-center justify-between gap-4 border-t border-line pt-5">
         {isEdit ? (
           <Link
             href="/admin/shipping"
-            className="text-sm font-medium text-neutral-600 hover:text-neutral-900"
+            className="text-xs font-medium text-muted hover:text-ink underline"
           >
-            ← Volver a Zonas de envío
+            {t.form.backLink}
           </Link>
         ) : (
           <span />
@@ -274,15 +276,15 @@ export function ShippingZoneForm({ zone }: ShippingZoneFormProps) {
         <button
           type="submit"
           disabled={isPending}
-          className="inline-flex items-center justify-center rounded-md bg-neutral-900 px-5 py-2.5 text-sm font-semibold text-white shadow-xs transition-colors hover:bg-neutral-800 disabled:opacity-50"
+          className="inline-flex min-h-[44px] items-center justify-center rounded-md bg-brand px-5 py-2.5 text-sm font-semibold text-white shadow-xs transition-colors hover:bg-brand-hover disabled:opacity-50"
         >
           {isPending
             ? isEdit
-              ? "Guardando cambios..."
-              : "Creando zona..."
+              ? t.form.savingChanges
+              : t.form.creatingZone
             : isEdit
-              ? "Guardar cambios"
-              : "Crear zona"}
+              ? t.form.saveChanges
+              : t.form.createZone}
         </button>
       </div>
     </form>

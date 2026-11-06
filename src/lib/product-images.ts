@@ -15,21 +15,25 @@ export interface ImageFileInput {
   size: number;
 }
 
+export type ImageFileErrorCode =
+  | "EMPTY_FILE"
+  | "UNSUPPORTED_TYPE"
+  | "SIZE_EXCEEDED";
+
 /**
- * Valida el tipo MIME y el tamaño de un archivo de imagen.
- * Devuelve un mensaje de error en español o null si es válido.
+ * Valida el tipo MIME y el tamaño de un archivo de imagen devolviendo un código de error o null.
  */
-export function validateImageFile(file: ImageFileInput): string | null {
+export function validateImageFile(file: ImageFileInput): ImageFileErrorCode | null {
   if (file.size <= 0) {
-    return "El archivo de imagen no puede estar vacío.";
+    return "EMPTY_FILE";
   }
 
   if (!ALLOWED_IMAGE_TYPES.includes(file.type as AllowedImageMimeType)) {
-    return "Formato no compatible. Solo se permiten imágenes JPEG, PNG o WebP.";
+    return "UNSUPPORTED_TYPE";
   }
 
   if (file.size > MAX_IMAGE_SIZE_BYTES) {
-    return "La imagen supera el tamaño máximo permitido de 5 MB.";
+    return "SIZE_EXCEEDED";
   }
 
   return null;

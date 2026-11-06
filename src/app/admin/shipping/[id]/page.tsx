@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { eq } from "drizzle-orm";
@@ -7,10 +8,19 @@ import { ShippingZoneForm } from "@/components/admin/ShippingZoneForm";
 import { requireAdmin } from "@/lib/auth/admin";
 import { getDb } from "@/lib/db";
 import { shippingZones } from "@/lib/db/schema";
+import { format } from "@/lib/i18n/format";
+import {
+  adminShippingMessages,
+} from "@/lib/i18n/messages/admin-shipping";
+import { getLocale } from "@/lib/i18n/server";
 
-export const metadata = {
-  title: "Editar zona de envío | Admin",
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const locale = await getLocale();
+  const t = adminShippingMessages[locale];
+  return {
+    title: t.meta.editTitle,
+  };
+}
 
 export const dynamic = "force-dynamic";
 
@@ -22,6 +32,8 @@ export default async function AdminEditShippingZonePage({
   params: Promise<{ id: string }>;
 }) {
   await requireAdmin();
+  const locale = await getLocale();
+  const t = adminShippingMessages[locale];
 
   const { id } = await params;
   const parsedId = uuidSchema.safeParse(id);
@@ -43,42 +55,42 @@ export default async function AdminEditShippingZonePage({
   return (
     <div className="space-y-6">
       {/* Header & Breadcrumb */}
-      <div className="border-b border-neutral-200 pb-4">
-        <div className="flex items-center gap-2">
-          <Link href="/admin" className="text-xs text-neutral-500 hover:text-neutral-700">
-            Admin
+      <div className="border-b border-line pb-5">
+        <div className="flex items-center gap-2 text-xs text-muted">
+          <Link href="/admin" className="hover:underline hover:text-ink">
+            {t.breadcrumbs.admin}
           </Link>
-          <span className="text-xs text-neutral-400">/</span>
+          <span>/</span>
           <Link
             href="/admin/shipping"
-            className="text-xs text-neutral-500 hover:text-neutral-700"
+            className="hover:underline hover:text-ink"
           >
-            Envíos
+            {t.breadcrumbs.shipping}
           </Link>
-          <span className="text-xs text-neutral-400">/</span>
-          <span className="text-xs text-neutral-700">Editar</span>
+          <span>/</span>
+          <span>{t.breadcrumbs.edit}</span>
         </div>
-        <div className="mt-1 flex items-center justify-between">
+        <div className="mt-2 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div>
-            <h1 className="text-2xl font-semibold tracking-tight text-neutral-900">
-              Editar zona: {zone.name}
+            <h1 className="text-2xl font-bold tracking-tight text-ink">
+              {format(t.edit.title, { name: zone.name })}
             </h1>
-            <p className="mt-1 text-sm text-neutral-600">
-              Modifica las tarifas, los países incluidos o desactiva la zona según tus necesidades.
+            <p className="mt-1 text-sm text-muted">
+              {t.edit.description}
             </p>
           </div>
           <Link
             href="/admin/shipping"
-            className="rounded-md border border-neutral-300 bg-white px-3 py-1.5 text-sm font-medium text-neutral-700 shadow-xs hover:bg-neutral-50"
+            className="inline-flex min-h-[44px] items-center rounded-md border border-brand bg-white px-3.5 py-2 text-xs font-semibold text-brand shadow-xs hover:bg-brand/5 transition-colors"
           >
-            Volver a la lista
+            {t.edit.backToList}
           </Link>
         </div>
       </div>
 
       {/* Formulario de edición */}
-      <div className="rounded-lg border border-neutral-200 bg-white p-6 shadow-xs">
-        <ShippingZoneForm zone={zone} />
+      <div className="rounded-lg border border-line bg-white p-6 shadow-xs">
+        <ShippingZoneForm zone={zone} t={t} />
       </div>
     </div>
   );

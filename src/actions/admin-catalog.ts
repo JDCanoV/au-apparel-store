@@ -15,134 +15,159 @@ import {
 import { parsePriceToCents } from "@/lib/admin-catalog-form";
 import { requireAdmin } from "@/lib/auth/admin";
 import { getDb } from "@/lib/db";
+import {
+  adminCatalogMessages,
+  type AdminCatalogMessages,
+} from "@/lib/i18n/messages/admin-catalog";
+import { getLocale } from "@/lib/i18n/server";
 
 export type AdminCatalogActionState = {
   error?: string | null;
   success?: boolean;
 } | null;
 
-const createProductSchema = z.object({
-  title: z
-    .string()
-    .trim()
-    .min(1, "El título es obligatorio")
-    .max(120, "El título no puede superar 120 caracteres"),
-  slug: z
-    .string()
-    .trim()
-    .max(120, "El slug no puede superar 120 caracteres")
-    .optional()
-    .or(z.literal(""))
-    .transform((val) => val || undefined),
-  description: z
-    .string()
-    .trim()
-    .max(2000, "La descripción no puede superar 2000 caracteres")
-    .optional()
-    .or(z.literal(""))
-    .transform((val) => val || undefined),
-});
+function translateCatalogError(
+  err: CatalogError,
+  t: AdminCatalogMessages,
+): string {
+  if (err.code && t.actions[err.code]) {
+    return t.actions[err.code];
+  }
+  return err.message;
+}
 
-const updateProductSchema = z.object({
-  productId: z.string().uuid("ID de producto inválido"),
-  title: z
-    .string()
-    .trim()
-    .min(1, "El título es obligatorio")
-    .max(120, "El título no puede superar 120 caracteres"),
-  slug: z
-    .string()
-    .trim()
-    .max(120, "El slug no puede superar 120 caracteres")
-    .optional()
-    .or(z.literal(""))
-    .transform((val) => val || undefined),
-  description: z
-    .string()
-    .trim()
-    .max(2000, "La descripción no puede superar 2000 caracteres")
-    .optional()
-    .or(z.literal(""))
-    .transform((val) => (val === undefined ? undefined : val)),
-});
-
-const setProductStatusSchema = z.object({
-  productId: z.string().uuid("ID de producto inválido"),
-  status: z.enum(["draft", "active", "archived"]),
-});
-
-const upsertVariantSchema = z
-  .object({
-    productId: z.string().uuid("ID de producto inválido"),
-    variantId: z
-      .string()
-      .uuid("ID de variante inválido")
-      .optional()
-      .or(z.literal(""))
-      .transform((val) => val || undefined),
-    sku: z
-      .string()
-      .trim()
-      .min(1, "El SKU es obligatorio")
-      .max(64, "El SKU no puede superar 64 caracteres"),
+function getCreateProductSchema(t: AdminCatalogMessages) {
+  return z.object({
     title: z
       .string()
       .trim()
-      .min(1, "El título es obligatorio")
-      .max(120, "El título no puede superar 120 caracteres"),
-    price: z
+      .min(1, t.actions.titleRequired)
+      .max(120, t.actions.titleTooLong),
+    slug: z
       .string()
       .trim()
-      .min(1, "El precio es obligatorio")
-      .refine((val) => parsePriceToCents(val) !== null, {
-        message: "El precio debe ser un número válido (ej: 29.90)",
-      })
-      .transform((val) => parsePriceToCents(val)!),
-    compareAtPrice: z
-      .string()
-      .trim()
+      .max(120, t.actions.slugTooLong)
       .optional()
       .or(z.literal(""))
-      .transform((val) => val || undefined)
-      .refine((val) => val === undefined || parsePriceToCents(val) !== null, {
-        message: "El precio de comparación debe ser un número válido (ej: 39.90)",
-      })
-      .transform((val) => (val ? parsePriceToCents(val) : null)),
-  })
-  .refine(
-    (data) => {
-      if (data.compareAtPrice !== null && data.compareAtPrice !== undefined) {
-        return data.compareAtPrice >= data.price;
-      }
-      return true;
-    },
-    {
-      message: "El precio de comparación debe ser mayor o igual al precio",
-      path: ["compareAtPrice"],
-    },
-  );
+      .transform((val) => val || undefined),
+    description: z
+      .string()
+      .trim()
+      .max(2000, t.actions.descriptionTooLong)
+      .optional()
+      .or(z.literal(""))
+      .transform((val) => val || undefined),
+  });
+}
 
-const adjustStockSchema = z.object({
-  productId: z.string().uuid("ID de producto inválido"),
-  variantId: z.string().uuid("ID de variante inválido"),
-  delta: z
-    .string()
-    .trim()
-    .refine((val) => /^-?\d+$/.test(val), {
-      message: "El ajuste debe ser un número entero",
+function getUpdateProductSchema(t: AdminCatalogMessages) {
+  return z.object({
+    productId: z.string().uuid(t.actions.invalidProductId),
+    title: z
+      .string()
+      .trim()
+      .min(1, t.actions.titleRequired)
+      .max(120, t.actions.titleTooLong),
+    slug: z
+      .string()
+      .trim()
+      .max(120, t.actions.slugTooLong)
+      .optional()
+      .or(z.literal(""))
+      .transform((val) => val || undefined),
+    description: z
+      .string()
+      .trim()
+      .max(2000, t.actions.descriptionTooLong)
+      .optional()
+      .or(z.literal(""))
+      .transform((val) => (val === undefined ? undefined : val)),
+  });
+}
+
+function getSetProductStatusSchema(t: AdminCatalogMessages) {
+  return z.object({
+    productId: z.string().uuid(t.actions.invalidProductId),
+    status: z.enum(["draft", "active", "archived"]),
+  });
+}
+
+function getUpsertVariantSchema(t: AdminCatalogMessages) {
+  return z
+    .object({
+      productId: z.string().uuid(t.actions.invalidProductId),
+      variantId: z
+        .string()
+        .uuid(t.actions.invalidVariantId)
+        .optional()
+        .or(z.literal(""))
+        .transform((val) => val || undefined),
+      sku: z
+        .string()
+        .trim()
+        .min(1, t.actions.skuRequired)
+        .max(64, t.actions.skuTooLong),
+      title: z
+        .string()
+        .trim()
+        .min(1, t.actions.titleRequired)
+        .max(120, t.actions.titleTooLong),
+      price: z
+        .string()
+        .trim()
+        .min(1, t.actions.priceRequired)
+        .refine((val) => parsePriceToCents(val) !== null, {
+          message: t.actions.priceInvalid,
+        })
+        .transform((val) => parsePriceToCents(val)!),
+      compareAtPrice: z
+        .string()
+        .trim()
+        .optional()
+        .or(z.literal(""))
+        .transform((val) => val || undefined)
+        .refine((val) => val === undefined || parsePriceToCents(val) !== null, {
+          message: t.actions.compareAtPriceInvalid,
+        })
+        .transform((val) => (val ? parsePriceToCents(val) : null)),
     })
-    .transform((val) => Number.parseInt(val, 10))
-    .refine((val) => val !== 0, {
-      message: "El ajuste de stock debe ser un número entero distinto de 0",
-    }),
-  note: z
-    .string()
-    .trim()
-    .max(200, "La nota no puede superar 200 caracteres")
-    .optional()
-    .or(z.literal(""))
-    .transform((val) => val || undefined),
-});
+    .refine(
+      (data) => {
+        if (data.compareAtPrice !== null && data.compareAtPrice !== undefined) {
+          return data.compareAtPrice >= data.price;
+        }
+        return true;
+      },
+      {
+        message: t.actions.compareAtPriceLte,
+        path: ["compareAtPrice"],
+      },
+    );
+}
+
+function getAdjustStockSchema(t: AdminCatalogMessages) {
+  return z.object({
+    productId: z.string().uuid(t.actions.invalidProductId),
+    variantId: z.string().uuid(t.actions.invalidVariantId),
+    delta: z
+      .string()
+      .trim()
+      .refine((val) => /^-?\d+$/.test(val), {
+        message: t.actions.deltaInteger,
+      })
+      .transform((val) => Number.parseInt(val, 10))
+      .refine((val) => val !== 0, {
+        message: t.actions.deltaNonZero,
+      }),
+    note: z
+      .string()
+      .trim()
+      .max(200, t.actions.noteTooLong)
+      .optional()
+      .or(z.literal(""))
+      .transform((val) => val || undefined),
+  });
+}
 
 /**
  * Server action para crear un nuevo producto.
@@ -152,12 +177,14 @@ export async function createProductAction(
   formData: FormData,
 ): Promise<AdminCatalogActionState> {
   await requireAdmin();
+  const locale = await getLocale();
+  const t = adminCatalogMessages[locale];
 
-  const parsed = createProductSchema.safeParse(Object.fromEntries(formData));
+  const parsed = getCreateProductSchema(t).safeParse(Object.fromEntries(formData));
 
   if (!parsed.success) {
     return {
-      error: parsed.error.issues[0]?.message ?? "Datos inválidos",
+      error: parsed.error.issues[0]?.message ?? t.actions.invalidData,
     };
   }
 
@@ -178,11 +205,11 @@ export async function createProductAction(
     revalidatePath("/shop");
   } catch (err: unknown) {
     if (err instanceof CatalogError) {
-      return { error: err.message };
+      return { error: translateCatalogError(err, t) };
     }
     console.error(err);
     return {
-      error: "No se pudo crear el producto. Intenta de nuevo.",
+      error: t.actions.createProductGenericError,
     };
   }
 
@@ -197,12 +224,14 @@ export async function updateProductAction(
   formData: FormData,
 ): Promise<AdminCatalogActionState> {
   await requireAdmin();
+  const locale = await getLocale();
+  const t = adminCatalogMessages[locale];
 
-  const parsed = updateProductSchema.safeParse(Object.fromEntries(formData));
+  const parsed = getUpdateProductSchema(t).safeParse(Object.fromEntries(formData));
 
   if (!parsed.success) {
     return {
-      error: parsed.error.issues[0]?.message ?? "Datos inválidos",
+      error: parsed.error.issues[0]?.message ?? t.actions.invalidData,
     };
   }
 
@@ -222,11 +251,11 @@ export async function updateProductAction(
     return { success: true };
   } catch (err: unknown) {
     if (err instanceof CatalogError) {
-      return { error: err.message };
+      return { error: translateCatalogError(err, t) };
     }
     console.error(err);
     return {
-      error: "No se pudo actualizar el producto. Intenta de nuevo.",
+      error: t.actions.updateProductGenericError,
     };
   }
 }
@@ -239,12 +268,14 @@ export async function setProductStatusAction(
   formData: FormData,
 ): Promise<AdminCatalogActionState> {
   await requireAdmin();
+  const locale = await getLocale();
+  const t = adminCatalogMessages[locale];
 
-  const parsed = setProductStatusSchema.safeParse(Object.fromEntries(formData));
+  const parsed = getSetProductStatusSchema(t).safeParse(Object.fromEntries(formData));
 
   if (!parsed.success) {
     return {
-      error: parsed.error.issues[0]?.message ?? "Datos inválidos",
+      error: parsed.error.issues[0]?.message ?? t.actions.invalidData,
     };
   }
 
@@ -262,11 +293,11 @@ export async function setProductStatusAction(
     return { success: true };
   } catch (err: unknown) {
     if (err instanceof CatalogError) {
-      return { error: err.message };
+      return { error: translateCatalogError(err, t) };
     }
     console.error(err);
     return {
-      error: "No se pudo cambiar el estado del producto. Intenta de nuevo.",
+      error: t.actions.setStatusGenericError,
     };
   }
 }
@@ -279,12 +310,14 @@ export async function upsertVariantAction(
   formData: FormData,
 ): Promise<AdminCatalogActionState> {
   await requireAdmin();
+  const locale = await getLocale();
+  const t = adminCatalogMessages[locale];
 
-  const parsed = upsertVariantSchema.safeParse(Object.fromEntries(formData));
+  const parsed = getUpsertVariantSchema(t).safeParse(Object.fromEntries(formData));
 
   if (!parsed.success) {
     return {
-      error: parsed.error.issues[0]?.message ?? "Datos inválidos",
+      error: parsed.error.issues[0]?.message ?? t.actions.invalidData,
     };
   }
 
@@ -306,11 +339,11 @@ export async function upsertVariantAction(
     return { success: true };
   } catch (err: unknown) {
     if (err instanceof CatalogError) {
-      return { error: err.message };
+      return { error: translateCatalogError(err, t) };
     }
     console.error(err);
     return {
-      error: "No se pudo guardar la variante. Intenta de nuevo.",
+      error: t.actions.upsertVariantGenericError,
     };
   }
 }
@@ -323,12 +356,14 @@ export async function adjustStockAction(
   formData: FormData,
 ): Promise<AdminCatalogActionState> {
   const user = await requireAdmin();
+  const locale = await getLocale();
+  const t = adminCatalogMessages[locale];
 
-  const parsed = adjustStockSchema.safeParse(Object.fromEntries(formData));
+  const parsed = getAdjustStockSchema(t).safeParse(Object.fromEntries(formData));
 
   if (!parsed.success) {
     return {
-      error: parsed.error.issues[0]?.message ?? "Datos inválidos",
+      error: parsed.error.issues[0]?.message ?? t.actions.invalidData,
     };
   }
 
@@ -348,11 +383,11 @@ export async function adjustStockAction(
     return { success: true };
   } catch (err: unknown) {
     if (err instanceof CatalogError) {
-      return { error: err.message };
+      return { error: translateCatalogError(err, t) };
     }
     console.error(err);
     return {
-      error: "No se pudo ajustar el stock. Intenta de nuevo.",
+      error: t.actions.adjustStockGenericError,
     };
   }
 }
