@@ -42,9 +42,6 @@ export default async function ShopPage() {
       productSlug: products.slug,
       productTitle: products.title,
       publishedAt: products.published_at,
-      variantId: variants.id,
-      variantTitle: variants.title,
-      sku: variants.sku,
       priceCents: variants.price_cents,
       compareAtCents: variants.compare_at_price_cents,
       stockAvailable: inventory.stock_available,
@@ -68,23 +65,20 @@ export default async function ShopPage() {
 
   const productIds = Array.from(new Set(rows.map((r) => r.productId)));
 
-  const imageRows =
-    productIds.length > 0
-      ? await db
-          .select({
-            productId: productImages.product_id,
-            storagePath: productImages.storage_path,
-            altText: productImages.alt_text,
-            position: productImages.position,
-          })
-          .from(productImages)
-          .where(inArray(productImages.product_id, productIds))
-          .orderBy(
-            productImages.product_id,
-            productImages.position,
-            productImages.created_at,
-          )
-      : [];
+  const imageRows = await db
+    .select({
+      productId: productImages.product_id,
+      storagePath: productImages.storage_path,
+      altText: productImages.alt_text,
+      position: productImages.position,
+    })
+    .from(productImages)
+    .where(inArray(productImages.product_id, productIds))
+    .orderBy(
+      productImages.product_id,
+      productImages.position,
+      productImages.created_at,
+    );
 
   const primaryImages = new Map<
     string,
@@ -114,9 +108,6 @@ export default async function ShopPage() {
       grouped.set(row.productId, entry);
     }
     entry.variants.push({
-      variantId: row.variantId,
-      sku: row.sku,
-      title: row.variantTitle,
       priceCents: row.priceCents,
       compareAtCents: row.compareAtCents,
       stockAvailable: row.stockAvailable,
