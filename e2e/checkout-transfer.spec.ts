@@ -1,5 +1,11 @@
 import { expect, test, type Page } from "@playwright/test";
 
+import { adminOrdersMessages } from "../src/lib/i18n/messages/admin-orders";
+import { checkoutMessages } from "../src/lib/i18n/messages/checkout";
+import { homeMessages } from "../src/lib/i18n/messages/home";
+import { orderMessages } from "../src/lib/i18n/messages/order";
+import { productMessages } from "../src/lib/i18n/messages/product";
+import { format } from "../src/lib/i18n/format";
 import {
   expireOrder,
   expireOverdueOrders,
@@ -7,49 +13,62 @@ import {
   readOrderRef,
   readStock,
   sql,
+  type TrackedVariant,
 } from "./helpers/db";
 
-test.beforeEach(async () => {
+test.beforeEach(async ({ context }) => {
   await expireOverdueOrders();
+  await context.addCookies([
+    {
+      name: "lang",
+      value: "en",
+      domain: "localhost",
+      path: "/",
+    },
+  ]);
 });
 
 test.afterAll(async () => {
   await sql.end();
 });
 
-async function placeTransferOrder(page: Page, sku: string): Promise<{ id: string; ref: string }> {
-  await page.goto("/shop");
-  const row = page.getByRole("listitem").filter({ hasText: `SKU ${sku}` });
-  await row.getByRole("button", { name: "Agregar" }).click();
-  await expect(row.getByRole("button", { name: "Agregado ✓" })).toBeVisible();
+async function placeTransferOrder(
+  page: Page,
+  variant: TrackedVariant,
+): Promise<{ id: string; ref: string }> {
+  await page.goto(`/shop/${variant.product_slug}`);
+  await page.getByRole("radio", { name: variant.title }).click();
+  await page.getByRole("button", { name: productMessages.en.purchase.addToCart }).click();
+  await expect(page.getByText(productMessages.en.purchase.added)).toBeVisible();
 
   await page.goto("/cart");
-  await page.getByLabel("Nombre completo").fill("E2E Tester");
-  await page.getByLabel("Email").fill("e2e@example.com.au");
-  await page.getByLabel("WhatsApp").fill("+61412345678");
-  await page.getByLabel("Nombre", { exact: true }).fill("E2E");
-  await page.getByLabel("Apellido").fill("Tester");
-  await page.getByLabel("País").selectOption("AU");
-  await page.getByLabel("Dirección (calle y número)").fill("123 George St");
-  await page.getByLabel("Suburbio").fill("Sydney");
-  await page.getByLabel("Estado / Provincia").fill("NSW");
-  await page.getByLabel("Código postal").fill("2000");
-  await page.getByRole("button", { name: "Confirmar pedido por transferencia" }).click();
+  await page.getByLabel(checkoutMessages.en.fields.customerName, { exact: true }).fill("E2E Tester");
+  await page.getByLabel(checkoutMessages.en.fields.email, { exact: true }).fill("e2e@example.com.au");
+  await page.getByLabel(checkoutMessages.en.fields.whatsapp, { exact: true }).fill("+61412345678");
+  await page.getByLabel(checkoutMessages.en.fields.firstName, { exact: true }).fill("E2E");
+  await page.getByLabel(checkoutMessages.en.fields.lastName, { exact: true }).fill("Tester");
+  await page.getByLabel(checkoutMessages.en.fields.country, { exact: true }).selectOption("AU");
+  await page.getByLabel(checkoutMessages.en.fields.addressLine1, { exact: true }).fill("123 George St");
+  await page.getByLabel(checkoutMessages.en.fields.suburb, { exact: true }).fill("Sydney");
+  await page.getByLabel(checkoutMessages.en.fields.state, { exact: true }).fill("NSW");
+  await page.getByLabel(checkoutMessages.en.fields.postcode, { exact: true }).fill("2000");
+  await page.getByRole("button", { name: checkoutMessages.en.submit.idle, exact: true }).click();
 
   await page.waitForURL(/\/order\/[0-9a-f-]{36}$/);
   const id = page.url().split("/").pop()!;
   const ref = await readOrderRef(id);
 
-  await expect(page.getByRole("heading", { name: `Pedido ${ref}` })).toBeVisible();
-  await expect(page.getByText(/hora de Sidney/)).toBeVisible();
+  const orderHeading = format(orderMessages.en.title, { orderRef: ref });
+  await expect(page.getByRole("heading", { name: orderHeading })).toBeVisible();
+  await expect(page.getByText(/Sydney time/)).toBeVisible();
   return { id, ref };
 }
 
 async function loginAdmin(page: Page) {
   await page.goto("/admin/login");
-  await page.getByLabel("Correo electrónico").fill("admin@local.test");
-  await page.getByLabel("Contraseña").fill("admin-local-123");
-  await page.getByRole("button", { name: "Ingresar" }).click();
+  await page.getByLabel(adminOrdersMessages.en.login.emailLabel, { exact: true }).fill("admin@local.test");
+  await page.getByLabel(adminOrdersMessages.en.login.passwordLabel, { exact: true }).fill("admin-local-123");
+  await page.getByRole("button", { name: adminOrdersMessages.en.login.submit, exact: true }).click();
   await expect(page).not.toHaveURL(/\/admin\/login/);
 }
 
@@ -58,7 +77,7 @@ test("transfer order: reserve on checkout, commit when admin confirms payment", 
   const before = await readStock(variant.id);
 
   const order = await test.step("customer places a transfer order", async () => {
-    const placed = await placeTransferOrder(page, variant.sku);
+    const placed = await placeTransferOrder(page, variant);
     expect(await readStock(variant.id)).toEqual({
       stock_on_hand: before.stock_on_hand,
       stock_reserved: before.stock_reserved + 1,
@@ -71,11 +90,11 @@ test("transfer order: reserve on checkout, commit when admin confirms payment", 
     await page.goto("/admin/orders");
     await page.getByRole("link", { name: order.ref, exact: true }).click();
     const reference = `E2E-${Date.now()}`;
-    await page.getByLabel("Referencia de transferencia (opcional)").fill(reference);
-    await page.getByRole("button", { name: "Confirmar pago", exact: true }).click();
+    await page.getByLabel(adminOrdersMessages.en.actions.confirm.refLabel).fill(reference);
+    await page.getByRole("button", { name: adminOrdersMessages.en.actions.confirm.submit, exact: true }).click();
     // The page re-renders as paid (the action form unmounts), so assert on the paid view.
     await expect(page.getByText(`Ref: ${reference}`, { exact: true })).toBeVisible();
-    await expect(page.getByText("Pagado", { exact: true })).toBeVisible();
+    await expect(page.getByText(adminOrdersMessages.en.orders.badges.paid, { exact: true })).toBeVisible();
 
     expect(await readStock(variant.id)).toEqual({
       stock_on_hand: before.stock_on_hand - 1,
@@ -88,7 +107,7 @@ test("expired transfer order releases its reserved stock", async ({ page }) => {
   const variant = await pickVariantWithStock();
   const before = await readStock(variant.id);
 
-  const order = await placeTransferOrder(page, variant.sku);
+  const order = await placeTransferOrder(page, variant);
   expect((await readStock(variant.id)).stock_reserved).toBe(before.stock_reserved + 1);
 
   await expireOrder(order.id);
@@ -99,5 +118,27 @@ test("expired transfer order releases its reserved stock", async ({ page }) => {
   const row = page
     .getByRole("row")
     .filter({ has: page.getByRole("link", { name: order.ref, exact: true }) });
-  await expect(row).toContainText("Cancelado");
+  await expect(row).toContainText(adminOrdersMessages.en.orders.badges.cancelled);
+});
+
+test("language switcher updates home hero copy from ES to EN", async ({ context, page }) => {
+  await context.addCookies([
+    {
+      name: "lang",
+      value: "es",
+      domain: "localhost",
+      path: "/",
+    },
+  ]);
+
+  await page.goto("/");
+  await expect(
+    page.getByRole("heading", { name: homeMessages.es.hero.title }),
+  ).toBeVisible();
+
+  await page.getByRole("button", { name: "Switch to English" }).click();
+
+  await expect(
+    page.getByRole("heading", { name: homeMessages.en.hero.title }),
+  ).toBeVisible();
 });
