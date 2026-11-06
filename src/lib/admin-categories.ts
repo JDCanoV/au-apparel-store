@@ -4,9 +4,7 @@ import type { PostgresJsDatabase } from "drizzle-orm/postgres-js";
 import { categories, productCategories, products } from "./db/schema";
 import type * as schema from "./db/schema";
 import type { Locale } from "./i18n/config";
-import { slugify } from "./admin-catalog";
-
-export { slugify };
+import { pgError, slugify } from "./admin-catalog";
 
 export type AdminCategoriesDb = PostgresJsDatabase<typeof schema>;
 export type AdminCategoriesTx = Parameters<Parameters<AdminCategoriesDb["transaction"]>[0]>[0];
@@ -28,18 +26,6 @@ export class CategoryError extends Error {
     super(message, options);
     this.name = "CategoryError";
   }
-}
-
-// Drizzle wraps Postgres errors (DrizzleQueryError): code and message live in `cause`.
-function pgError(err: unknown): { code?: string; message: string } {
-  const cause = err instanceof Error ? err.cause : undefined;
-  const source = cause && typeof cause === "object" ? cause : err;
-  const code =
-    source && typeof source === "object" && "code" in source
-      ? String(source.code)
-      : undefined;
-  const message = source instanceof Error ? source.message : String(source);
-  return { code, message };
 }
 
 export interface CategoryWithProductCount extends schema.Category {
@@ -340,11 +326,11 @@ export async function setProductCategories(
  * Otherwise, returns default `name`.
  */
 export function categoryDisplayName(
-  category: { name: string; name_es?: string | null; nameEs?: string | null },
-  locale?: Locale | string,
+  category: { name: string; name_es: string | null },
+  locale: Locale,
 ): string {
   if (locale === "es") {
-    const es = category.name_es ?? category.nameEs;
+    const es = category.name_es;
     if (es && es.trim().length > 0) {
       return es.trim();
     }
