@@ -11,22 +11,30 @@ import {
   type AdminCatalogActionState,
 } from "@/actions/admin-catalog";
 import { centsToPriceInput } from "@/lib/admin-catalog-form";
+import { format } from "@/lib/i18n/format";
+import type { AdminCatalogMessages } from "@/lib/i18n/messages/admin-catalog";
 import { formatAud } from "@/lib/money";
 
 // ---------------------------------------------------------------------------
 // 1. Formulario para Crear Nuevo Producto
 // ---------------------------------------------------------------------------
-export function CreateProductForm() {
+interface CreateProductFormProps {
+  t: AdminCatalogMessages;
+}
+
+export function CreateProductForm({ t }: CreateProductFormProps) {
   const [state, formAction, isPending] = useActionState<
     AdminCatalogActionState,
     FormData
   >(createProductAction, null);
 
   return (
-    <div className="rounded-lg border border-neutral-200 bg-white p-6 shadow-xs">
-      <h2 className="text-base font-semibold text-neutral-900">Nuevo producto</h2>
-      <p className="mt-1 text-xs text-neutral-600">
-        Ingresá el título del producto. Podés ingresar un slug personalizado o dejarlo en blanco para que se genere automáticamente.
+    <div className="rounded-lg border border-line bg-white p-6 shadow-xs">
+      <h2 className="text-xs font-semibold uppercase tracking-wider text-ink">
+        {t.createProductForm.title}
+      </h2>
+      <p className="mt-1 text-xs text-muted">
+        {t.createProductForm.description}
       </p>
 
       {state?.error && (
@@ -41,47 +49,49 @@ export function CreateProductForm() {
       <form action={formAction} className="mt-4 space-y-4">
         <div>
           <label
-            htmlFor="title"
-            className="block text-xs font-medium uppercase tracking-wider text-neutral-700"
+            htmlFor="create-title"
+            className="block text-xs font-medium uppercase tracking-wider text-muted"
           >
-            Título *
+            {t.createProductForm.titleLabel}
           </label>
           <input
-            id="title"
+            id="create-title"
             name="title"
             type="text"
             required
             maxLength={120}
-            placeholder="Ej: Remera Básica Negra"
+            placeholder={t.createProductForm.titlePlaceholder}
             disabled={isPending}
-            className="mt-1 block w-full rounded-md border border-neutral-300 px-3 py-2 text-sm text-neutral-900 shadow-xs focus:border-neutral-900 focus:outline-hidden focus:ring-1 focus:ring-neutral-900 disabled:opacity-50"
+            className="mt-1 block min-h-[44px] w-full rounded-md border border-line bg-white px-3 py-2 text-sm text-ink shadow-xs focus:border-brand focus:outline-hidden focus:ring-1 focus:ring-brand disabled:opacity-50"
           />
         </div>
 
         <div>
           <label
-            htmlFor="slug"
-            className="block text-xs font-medium uppercase tracking-wider text-neutral-700"
+            htmlFor="create-slug"
+            className="block text-xs font-medium uppercase tracking-wider text-muted"
           >
-            Slug (opcional)
+            {t.createProductForm.slugLabel}
           </label>
           <input
-            id="slug"
+            id="create-slug"
             name="slug"
             type="text"
             maxLength={120}
-            placeholder="Ej: remera-basica-negra"
+            placeholder={t.createProductForm.slugPlaceholder}
             disabled={isPending}
-            className="mt-1 block w-full rounded-md border border-neutral-300 px-3 py-2 text-sm text-neutral-900 shadow-xs focus:border-neutral-900 focus:outline-hidden focus:ring-1 focus:ring-neutral-900 disabled:opacity-50"
+            className="mt-1 block min-h-[44px] w-full rounded-md border border-line bg-white px-3 py-2 text-sm text-ink shadow-xs focus:border-brand focus:outline-hidden focus:ring-1 focus:ring-brand disabled:opacity-50"
           />
         </div>
 
         <button
           type="submit"
           disabled={isPending}
-          className="inline-flex items-center justify-center rounded-md bg-neutral-900 px-4 py-2 text-sm font-semibold text-white shadow-xs transition-colors hover:bg-neutral-800 disabled:opacity-50"
+          className="inline-flex min-h-[44px] items-center justify-center rounded-md bg-brand px-5 py-2.5 text-sm font-semibold text-white shadow-xs transition-colors hover:bg-brand-hover disabled:opacity-50"
         >
-          {isPending ? "Creando producto..." : "Crear producto"}
+          {isPending
+            ? t.createProductForm.submittingButton
+            : t.createProductForm.submitButton}
         </button>
       </form>
     </div>
@@ -98,21 +108,22 @@ interface UpdateProductFormProps {
     slug: string;
     description: string | null;
   };
+  t: AdminCatalogMessages;
 }
 
-export function UpdateProductForm({ product }: UpdateProductFormProps) {
+export function UpdateProductForm({ product, t }: UpdateProductFormProps) {
   const [state, formAction, isPending] = useActionState<
     AdminCatalogActionState,
     FormData
   >(updateProductAction, null);
 
   return (
-    <div className="rounded-lg border border-neutral-200 bg-white p-6 shadow-xs">
-      <h2 className="text-base font-semibold text-neutral-900">
-        Información del producto
+    <div className="rounded-lg border border-line bg-white p-6 shadow-xs">
+      <h2 className="text-xs font-semibold uppercase tracking-wider text-ink">
+        {t.updateProductForm.title}
       </h2>
-      <p className="mt-1 text-xs text-neutral-600">
-        Modificá los detalles generales del producto.
+      <p className="mt-1 text-xs text-muted">
+        {t.updateProductForm.description}
       </p>
 
       {state?.error && (
@@ -126,10 +137,10 @@ export function UpdateProductForm({ product }: UpdateProductFormProps) {
 
       {state?.success && (
         <div
-          className="mt-4 rounded-md border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-700"
+          className="mt-4 rounded-md border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-800"
           role="status"
         >
-          Cambios guardados exitosamente.
+          {t.updateProductForm.successMessage}
         </div>
       )}
 
@@ -140,9 +151,9 @@ export function UpdateProductForm({ product }: UpdateProductFormProps) {
           <div>
             <label
               htmlFor="edit-title"
-              className="block text-xs font-medium uppercase tracking-wider text-neutral-700"
+              className="block text-xs font-medium uppercase tracking-wider text-muted"
             >
-              Título *
+              {t.updateProductForm.titleLabel}
             </label>
             <input
               id="edit-title"
@@ -152,16 +163,16 @@ export function UpdateProductForm({ product }: UpdateProductFormProps) {
               maxLength={120}
               defaultValue={product.title}
               disabled={isPending}
-              className="mt-1 block w-full rounded-md border border-neutral-300 px-3 py-2 text-sm text-neutral-900 shadow-xs focus:border-neutral-900 focus:outline-hidden focus:ring-1 focus:ring-neutral-900 disabled:opacity-50"
+              className="mt-1 block min-h-[44px] w-full rounded-md border border-line bg-white px-3 py-2 text-sm text-ink shadow-xs focus:border-brand focus:outline-hidden focus:ring-1 focus:ring-brand disabled:opacity-50"
             />
           </div>
 
           <div>
             <label
               htmlFor="edit-slug"
-              className="block text-xs font-medium uppercase tracking-wider text-neutral-700"
+              className="block text-xs font-medium uppercase tracking-wider text-muted"
             >
-              Slug *
+              {t.updateProductForm.slugLabel}
             </label>
             <input
               id="edit-slug"
@@ -171,7 +182,7 @@ export function UpdateProductForm({ product }: UpdateProductFormProps) {
               maxLength={120}
               defaultValue={product.slug}
               disabled={isPending}
-              className="mt-1 block w-full rounded-md border border-neutral-300 px-3 py-2 text-sm text-neutral-900 shadow-xs focus:border-neutral-900 focus:outline-hidden focus:ring-1 focus:ring-neutral-900 disabled:opacity-50"
+              className="mt-1 block min-h-[44px] w-full rounded-md border border-line bg-white px-3 py-2 text-sm text-ink shadow-xs focus:border-brand focus:outline-hidden focus:ring-1 focus:ring-brand disabled:opacity-50"
             />
           </div>
         </div>
@@ -179,9 +190,9 @@ export function UpdateProductForm({ product }: UpdateProductFormProps) {
         <div>
           <label
             htmlFor="edit-description"
-            className="block text-xs font-medium uppercase tracking-wider text-neutral-700"
+            className="block text-xs font-medium uppercase tracking-wider text-muted"
           >
-            Descripción
+            {t.updateProductForm.descriptionLabel}
           </label>
           <textarea
             id="edit-description"
@@ -190,16 +201,18 @@ export function UpdateProductForm({ product }: UpdateProductFormProps) {
             maxLength={2000}
             defaultValue={product.description ?? ""}
             disabled={isPending}
-            className="mt-1 block w-full rounded-md border border-neutral-300 px-3 py-2 text-sm text-neutral-900 shadow-xs focus:border-neutral-900 focus:outline-hidden focus:ring-1 focus:ring-neutral-900 disabled:opacity-50"
+            className="mt-1 block w-full rounded-md border border-line bg-white px-3 py-2 text-sm text-ink shadow-xs focus:border-brand focus:outline-hidden focus:ring-1 focus:ring-brand disabled:opacity-50"
           />
         </div>
 
         <button
           type="submit"
           disabled={isPending}
-          className="inline-flex items-center justify-center rounded-md bg-neutral-900 px-4 py-2 text-sm font-semibold text-white shadow-xs transition-colors hover:bg-neutral-800 disabled:opacity-50"
+          className="inline-flex min-h-[44px] items-center justify-center rounded-md bg-brand px-5 py-2.5 text-sm font-semibold text-white shadow-xs transition-colors hover:bg-brand-hover disabled:opacity-50"
         >
-          {isPending ? "Guardando cambios..." : "Guardar cambios"}
+          {isPending
+            ? t.updateProductForm.submittingButton
+            : t.updateProductForm.submitButton}
         </button>
       </form>
     </div>
@@ -212,28 +225,33 @@ export function UpdateProductForm({ product }: UpdateProductFormProps) {
 interface ProductStatusActionsProps {
   productId: string;
   status: "draft" | "active" | "archived" | string;
+  t: AdminCatalogMessages;
 }
 
-export function ProductStatusActions({ productId, status }: ProductStatusActionsProps) {
+export function ProductStatusActions({
+  productId,
+  status,
+  t,
+}: ProductStatusActionsProps) {
   const [state, formAction, isPending] = useActionState<
     AdminCatalogActionState,
     FormData
   >(setProductStatusAction, null);
 
   const handleArchiveSubmit = (e: React.FormEvent<HTMLFormElement>) => {
-    const ok = window.confirm(
-      "¿Seguro que deseas archivar este producto? El producto dejará de estar visible en la tienda.",
-    );
+    const ok = window.confirm(t.productStatusActions.archiveConfirm);
     if (!ok) {
       e.preventDefault();
     }
   };
 
   return (
-    <div className="rounded-lg border border-neutral-200 bg-white p-6 shadow-xs">
-      <h2 className="text-base font-semibold text-neutral-900">Estado del producto</h2>
-      <p className="mt-1 text-xs text-neutral-600">
-        Modificá la disponibilidad del producto. Los productos nunca se eliminan para preservar el historial.
+    <div className="rounded-lg border border-line bg-white p-6 shadow-xs">
+      <h2 className="text-xs font-semibold uppercase tracking-wider text-ink">
+        {t.productStatusActions.title}
+      </h2>
+      <p className="mt-1 text-xs text-muted">
+        {t.productStatusActions.description}
       </p>
 
       {state?.error && (
@@ -247,10 +265,10 @@ export function ProductStatusActions({ productId, status }: ProductStatusActions
 
       {state?.success && (
         <div
-          className="mt-4 rounded-md border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-700"
+          className="mt-4 rounded-md border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-800"
           role="status"
         >
-          Estado actualizado correctamente.
+          {t.productStatusActions.successMessage}
         </div>
       )}
 
@@ -262,9 +280,11 @@ export function ProductStatusActions({ productId, status }: ProductStatusActions
             <button
               type="submit"
               disabled={isPending}
-              className="inline-flex items-center justify-center rounded-md bg-emerald-600 px-4 py-2 text-sm font-semibold text-white shadow-xs transition-colors hover:bg-emerald-500 disabled:opacity-50"
+              className="inline-flex min-h-[44px] items-center justify-center rounded-md bg-emerald-700 px-4 py-2.5 text-sm font-semibold text-white shadow-xs transition-colors hover:bg-emerald-600 disabled:opacity-50"
             >
-              {isPending ? "Actualizando..." : "Publicar"}
+              {isPending
+                ? t.productStatusActions.updating
+                : t.productStatusActions.publish}
             </button>
           </form>
         )}
@@ -276,9 +296,11 @@ export function ProductStatusActions({ productId, status }: ProductStatusActions
             <button
               type="submit"
               disabled={isPending}
-              className="inline-flex items-center justify-center rounded-md border border-neutral-300 bg-white px-4 py-2 text-sm font-semibold text-neutral-700 shadow-xs transition-colors hover:bg-neutral-50 disabled:opacity-50"
+              className="inline-flex min-h-[44px] items-center justify-center rounded-md border border-brand bg-white px-4 py-2.5 text-sm font-semibold text-brand shadow-xs transition-colors hover:bg-brand/5 disabled:opacity-50"
             >
-              {isPending ? "Actualizando..." : "Pasar a borrador"}
+              {isPending
+                ? t.productStatusActions.updating
+                : t.productStatusActions.draft}
             </button>
           </form>
         )}
@@ -290,9 +312,11 @@ export function ProductStatusActions({ productId, status }: ProductStatusActions
             <button
               type="submit"
               disabled={isPending}
-              className="inline-flex items-center justify-center rounded-md bg-amber-600 px-4 py-2 text-sm font-semibold text-white shadow-xs transition-colors hover:bg-amber-500 disabled:opacity-50"
+              className="inline-flex min-h-[44px] items-center justify-center rounded-md bg-amber-700 px-4 py-2.5 text-sm font-semibold text-white shadow-xs transition-colors hover:bg-amber-600 disabled:opacity-50"
             >
-              {isPending ? "Actualizando..." : "Archivar"}
+              {isPending
+                ? t.productStatusActions.updating
+                : t.productStatusActions.archive}
             </button>
           </form>
         )}
@@ -306,19 +330,22 @@ export function ProductStatusActions({ productId, status }: ProductStatusActions
 // ---------------------------------------------------------------------------
 interface NewVariantFormProps {
   productId: string;
+  t: AdminCatalogMessages;
 }
 
-export function NewVariantForm({ productId }: NewVariantFormProps) {
+export function NewVariantForm({ productId, t }: NewVariantFormProps) {
   const [state, formAction, isPending] = useActionState<
     AdminCatalogActionState,
     FormData
   >(upsertVariantAction, null);
 
   return (
-    <div className="rounded-lg border border-neutral-200 bg-white p-6 shadow-xs">
-      <h3 className="text-base font-semibold text-neutral-900">Nueva variante</h3>
-      <p className="mt-1 text-xs text-neutral-600">
-        Agregá una variante especificando su SKU único, título y precio en dólares AUD.
+    <div className="rounded-lg border border-line bg-white p-6 shadow-xs">
+      <h3 className="text-xs font-semibold uppercase tracking-wider text-ink">
+        {t.newVariantForm.title}
+      </h3>
+      <p className="mt-1 text-xs text-muted">
+        {t.newVariantForm.description}
       </p>
 
       {state?.error && (
@@ -332,10 +359,10 @@ export function NewVariantForm({ productId }: NewVariantFormProps) {
 
       {state?.success && (
         <div
-          className="mt-4 rounded-md border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-700"
+          className="mt-4 rounded-md border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-800"
           role="status"
         >
-          Variante agregada exitosamente.
+          {t.newVariantForm.successMessage}
         </div>
       )}
 
@@ -346,9 +373,9 @@ export function NewVariantForm({ productId }: NewVariantFormProps) {
           <div>
             <label
               htmlFor="new-variant-sku"
-              className="block text-xs font-medium uppercase tracking-wider text-neutral-700"
+              className="block text-xs font-medium uppercase tracking-wider text-muted"
             >
-              SKU *
+              {t.newVariantForm.skuLabel}
             </label>
             <input
               id="new-variant-sku"
@@ -356,18 +383,18 @@ export function NewVariantForm({ productId }: NewVariantFormProps) {
               type="text"
               required
               maxLength={64}
-              placeholder="Ej: TEST-M"
+              placeholder={t.newVariantForm.skuPlaceholder}
               disabled={isPending}
-              className="mt-1 block w-full rounded-md border border-neutral-300 px-3 py-2 text-sm text-neutral-900 shadow-xs focus:border-neutral-900 focus:outline-hidden focus:ring-1 focus:ring-neutral-900 disabled:opacity-50"
+              className="mt-1 block min-h-[44px] w-full rounded-md border border-line bg-white px-3 py-2 text-sm text-ink shadow-xs focus:border-brand focus:outline-hidden focus:ring-1 focus:ring-brand disabled:opacity-50"
             />
           </div>
 
           <div>
             <label
               htmlFor="new-variant-title"
-              className="block text-xs font-medium uppercase tracking-wider text-neutral-700"
+              className="block text-xs font-medium uppercase tracking-wider text-muted"
             >
-              Título de variante *
+              {t.newVariantForm.titleLabel}
             </label>
             <input
               id="new-variant-title"
@@ -375,44 +402,44 @@ export function NewVariantForm({ productId }: NewVariantFormProps) {
               type="text"
               required
               maxLength={120}
-              placeholder="Ej: Talle M / Negro"
+              placeholder={t.newVariantForm.titlePlaceholder}
               disabled={isPending}
-              className="mt-1 block w-full rounded-md border border-neutral-300 px-3 py-2 text-sm text-neutral-900 shadow-xs focus:border-neutral-900 focus:outline-hidden focus:ring-1 focus:ring-neutral-900 disabled:opacity-50"
+              className="mt-1 block min-h-[44px] w-full rounded-md border border-line bg-white px-3 py-2 text-sm text-ink shadow-xs focus:border-brand focus:outline-hidden focus:ring-1 focus:ring-brand disabled:opacity-50"
             />
           </div>
 
           <div>
             <label
               htmlFor="new-variant-price"
-              className="block text-xs font-medium uppercase tracking-wider text-neutral-700"
+              className="block text-xs font-medium uppercase tracking-wider text-muted"
             >
-              Precio AUD *
+              {t.newVariantForm.priceLabel}
             </label>
             <input
               id="new-variant-price"
               name="price"
               type="text"
               required
-              placeholder="Ej: 29.90"
+              placeholder={t.newVariantForm.pricePlaceholder}
               disabled={isPending}
-              className="mt-1 block w-full rounded-md border border-neutral-300 px-3 py-2 text-sm text-neutral-900 shadow-xs focus:border-neutral-900 focus:outline-hidden focus:ring-1 focus:ring-neutral-900 disabled:opacity-50"
+              className="mt-1 block min-h-[44px] w-full rounded-md border border-line bg-white px-3 py-2 text-sm text-ink shadow-xs focus:border-brand focus:outline-hidden focus:ring-1 focus:ring-brand disabled:opacity-50"
             />
           </div>
 
           <div>
             <label
               htmlFor="new-variant-compare"
-              className="block text-xs font-medium uppercase tracking-wider text-neutral-700"
+              className="block text-xs font-medium uppercase tracking-wider text-muted"
             >
-              Precio comparación (opcional)
+              {t.newVariantForm.compareAtPriceLabel}
             </label>
             <input
               id="new-variant-compare"
               name="compareAtPrice"
               type="text"
-              placeholder="Ej: 39.90"
+              placeholder={t.newVariantForm.compareAtPricePlaceholder}
               disabled={isPending}
-              className="mt-1 block w-full rounded-md border border-neutral-300 px-3 py-2 text-sm text-neutral-900 shadow-xs focus:border-neutral-900 focus:outline-hidden focus:ring-1 focus:ring-neutral-900 disabled:opacity-50"
+              className="mt-1 block min-h-[44px] w-full rounded-md border border-line bg-white px-3 py-2 text-sm text-ink shadow-xs focus:border-brand focus:outline-hidden focus:ring-1 focus:ring-brand disabled:opacity-50"
             />
           </div>
         </div>
@@ -420,9 +447,11 @@ export function NewVariantForm({ productId }: NewVariantFormProps) {
         <button
           type="submit"
           disabled={isPending}
-          className="inline-flex items-center justify-center rounded-md bg-neutral-900 px-4 py-2 text-sm font-semibold text-white shadow-xs transition-colors hover:bg-neutral-800 disabled:opacity-50"
+          className="inline-flex min-h-[44px] items-center justify-center rounded-md bg-brand px-5 py-2.5 text-sm font-semibold text-white shadow-xs transition-colors hover:bg-brand-hover disabled:opacity-50"
         >
-          {isPending ? "Creando variante..." : "Crear variante"}
+          {isPending
+            ? t.newVariantForm.submittingButton
+            : t.newVariantForm.submitButton}
         </button>
       </form>
     </div>
@@ -447,9 +476,10 @@ export interface VariantItemData {
 interface VariantRowProps {
   productId: string;
   variant: VariantItemData;
+  t: AdminCatalogMessages;
 }
 
-export function VariantRow({ productId, variant }: VariantRowProps) {
+export function VariantRow({ productId, variant, t }: VariantRowProps) {
   const [activePanel, setActivePanel] = useState<"none" | "edit" | "stock">("none");
 
   const [upsertState, upsertFormAction, upsertPending] = useActionState<
@@ -464,26 +494,26 @@ export function VariantRow({ productId, variant }: VariantRowProps) {
 
   return (
     <>
-      <tr className="hover:bg-neutral-50">
-        <td className="whitespace-nowrap px-4 py-3 font-mono font-medium text-neutral-900">
+      <tr className="hover:bg-surface/50">
+        <td className="whitespace-nowrap px-4 py-3 font-mono font-medium text-ink">
           {variant.sku}
         </td>
-        <td className="px-4 py-3 text-neutral-900">{variant.title}</td>
-        <td className="whitespace-nowrap px-4 py-3 font-medium text-neutral-900">
+        <td className="px-4 py-3 text-ink">{variant.title}</td>
+        <td className="whitespace-nowrap px-4 py-3 font-medium text-ink">
           {formatAud(variant.priceCents)}
         </td>
-        <td className="whitespace-nowrap px-4 py-3 text-neutral-600">
+        <td className="whitespace-nowrap px-4 py-3 text-muted">
           {variant.compareAtPriceCents !== null
             ? formatAud(variant.compareAtPriceCents)
             : "—"}
         </td>
-        <td className="whitespace-nowrap px-4 py-3 font-mono text-neutral-700">
+        <td className="whitespace-nowrap px-4 py-3 font-mono text-muted">
           {variant.stockOnHand ?? 0}
         </td>
-        <td className="whitespace-nowrap px-4 py-3 font-mono text-neutral-500">
+        <td className="whitespace-nowrap px-4 py-3 font-mono text-muted">
           {variant.stockReserved ?? 0}
         </td>
-        <td className="whitespace-nowrap px-4 py-3 font-mono font-semibold text-neutral-900">
+        <td className="whitespace-nowrap px-4 py-3 font-mono font-semibold text-ink">
           {variant.stockAvailable ?? 0}
         </td>
         <td className="whitespace-nowrap px-4 py-3 text-right">
@@ -493,26 +523,26 @@ export function VariantRow({ productId, variant }: VariantRowProps) {
               onClick={() =>
                 setActivePanel(activePanel === "edit" ? "none" : "edit")
               }
-              className={`rounded-md px-2.5 py-1 text-xs font-medium transition-colors ${
+              className={`inline-flex min-h-[38px] items-center justify-center rounded-md px-3 py-1.5 text-xs font-semibold transition-colors ${
                 activePanel === "edit"
-                  ? "bg-neutral-900 text-white"
-                  : "border border-neutral-300 bg-white text-neutral-700 hover:bg-neutral-50"
+                  ? "bg-brand text-white"
+                  : "border border-brand text-brand hover:bg-brand/5"
               }`}
             >
-              Editar
+              {t.productDetail.variantsSection.actions.edit}
             </button>
             <button
               type="button"
               onClick={() =>
                 setActivePanel(activePanel === "stock" ? "none" : "stock")
               }
-              className={`rounded-md px-2.5 py-1 text-xs font-medium transition-colors ${
+              className={`inline-flex min-h-[38px] items-center justify-center rounded-md px-3 py-1.5 text-xs font-semibold transition-colors ${
                 activePanel === "stock"
-                  ? "bg-neutral-900 text-white"
-                  : "border border-neutral-300 bg-white text-neutral-700 hover:bg-neutral-50"
+                  ? "bg-brand text-white"
+                  : "border border-brand text-brand hover:bg-brand/5"
               }`}
             >
-              Ajustar stock
+              {t.productDetail.variantsSection.actions.adjustStock}
             </button>
           </div>
         </td>
@@ -520,19 +550,20 @@ export function VariantRow({ productId, variant }: VariantRowProps) {
 
       {/* Panel para Editar Variante */}
       {activePanel === "edit" && (
-        <tr className="bg-neutral-50">
+        <tr className="bg-surface/30">
           <td colSpan={8} className="px-4 py-4">
-            <div className="rounded-lg border border-neutral-200 bg-white p-4 shadow-2xs">
-              <div className="flex items-center justify-between border-b border-neutral-100 pb-2">
-                <h4 className="text-xs font-semibold uppercase tracking-wider text-neutral-900">
-                  Editar variante ({variant.sku})
+            <div className="rounded-lg border border-line bg-white p-4 sm:p-5 shadow-xs">
+              <div className="flex items-center justify-between border-b border-line pb-3">
+                <h4 className="text-xs font-semibold uppercase tracking-wider text-ink">
+                  {format(t.editVariantPanel.title, { sku: variant.sku })}
                 </h4>
                 <button
                   type="button"
+                  aria-label={t.editVariantPanel.close}
                   onClick={() => setActivePanel("none")}
-                  className="text-xs text-neutral-500 hover:text-neutral-800"
+                  className="flex min-h-[44px] min-w-[44px] items-center justify-center text-xs font-medium text-muted hover:text-ink"
                 >
-                  Cerrar &times;
+                  {t.editVariantPanel.close}
                 </button>
               </div>
 
@@ -547,10 +578,10 @@ export function VariantRow({ productId, variant }: VariantRowProps) {
 
               {upsertState?.success && (
                 <div
-                  className="mt-3 rounded-md border border-emerald-200 bg-emerald-50 p-2.5 text-xs text-emerald-700"
+                  className="mt-3 rounded-md border border-emerald-200 bg-emerald-50 p-2.5 text-xs text-emerald-800"
                   role="status"
                 >
-                  Variante actualizada correctamente.
+                  {t.editVariantPanel.successMessage}
                 </div>
               )}
 
@@ -560,77 +591,95 @@ export function VariantRow({ productId, variant }: VariantRowProps) {
 
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
                   <div>
-                    <label className="block text-xs font-medium text-neutral-700">
-                      SKU *
+                    <label
+                      htmlFor={`edit-var-sku-${variant.id}`}
+                      className="block text-xs font-medium uppercase tracking-wider text-muted"
+                    >
+                      {t.editVariantPanel.skuLabel}
                     </label>
                     <input
+                      id={`edit-var-sku-${variant.id}`}
                       name="sku"
                       type="text"
                       required
                       maxLength={64}
                       defaultValue={variant.sku}
                       disabled={upsertPending}
-                      className="mt-1 block w-full rounded-md border border-neutral-300 px-2.5 py-1.5 text-xs text-neutral-900 shadow-xs focus:border-neutral-900 focus:outline-hidden focus:ring-1 focus:ring-neutral-900 disabled:opacity-50"
+                      className="mt-1 block min-h-[44px] w-full rounded-md border border-line bg-white px-3 py-2 text-xs sm:text-sm text-ink shadow-xs focus:border-brand focus:outline-hidden focus:ring-1 focus:ring-brand disabled:opacity-50"
                     />
                   </div>
 
                   <div>
-                    <label className="block text-xs font-medium text-neutral-700">
-                      Título *
+                    <label
+                      htmlFor={`edit-var-title-${variant.id}`}
+                      className="block text-xs font-medium uppercase tracking-wider text-muted"
+                    >
+                      {t.editVariantPanel.titleLabel}
                     </label>
                     <input
+                      id={`edit-var-title-${variant.id}`}
                       name="title"
                       type="text"
                       required
                       maxLength={120}
                       defaultValue={variant.title}
                       disabled={upsertPending}
-                      className="mt-1 block w-full rounded-md border border-neutral-300 px-2.5 py-1.5 text-xs text-neutral-900 shadow-xs focus:border-neutral-900 focus:outline-hidden focus:ring-1 focus:ring-neutral-900 disabled:opacity-50"
+                      className="mt-1 block min-h-[44px] w-full rounded-md border border-line bg-white px-3 py-2 text-xs sm:text-sm text-ink shadow-xs focus:border-brand focus:outline-hidden focus:ring-1 focus:ring-brand disabled:opacity-50"
                     />
                   </div>
 
                   <div>
-                    <label className="block text-xs font-medium text-neutral-700">
-                      Precio AUD *
+                    <label
+                      htmlFor={`edit-var-price-${variant.id}`}
+                      className="block text-xs font-medium uppercase tracking-wider text-muted"
+                    >
+                      {t.editVariantPanel.priceLabel}
                     </label>
                     <input
+                      id={`edit-var-price-${variant.id}`}
                       name="price"
                       type="text"
                       required
                       defaultValue={centsToPriceInput(variant.priceCents)}
                       disabled={upsertPending}
-                      className="mt-1 block w-full rounded-md border border-neutral-300 px-2.5 py-1.5 text-xs text-neutral-900 shadow-xs focus:border-neutral-900 focus:outline-hidden focus:ring-1 focus:ring-neutral-900 disabled:opacity-50"
+                      className="mt-1 block min-h-[44px] w-full rounded-md border border-line bg-white px-3 py-2 text-xs sm:text-sm text-ink shadow-xs focus:border-brand focus:outline-hidden focus:ring-1 focus:ring-brand disabled:opacity-50"
                     />
                   </div>
 
                   <div>
-                    <label className="block text-xs font-medium text-neutral-700">
-                      Precio comparación (opcional)
+                    <label
+                      htmlFor={`edit-var-compare-${variant.id}`}
+                      className="block text-xs font-medium uppercase tracking-wider text-muted"
+                    >
+                      {t.editVariantPanel.compareAtPriceLabel}
                     </label>
                     <input
+                      id={`edit-var-compare-${variant.id}`}
                       name="compareAtPrice"
                       type="text"
                       defaultValue={centsToPriceInput(variant.compareAtPriceCents)}
                       disabled={upsertPending}
-                      className="mt-1 block w-full rounded-md border border-neutral-300 px-2.5 py-1.5 text-xs text-neutral-900 shadow-xs focus:border-neutral-900 focus:outline-hidden focus:ring-1 focus:ring-neutral-900 disabled:opacity-50"
+                      className="mt-1 block min-h-[44px] w-full rounded-md border border-line bg-white px-3 py-2 text-xs sm:text-sm text-ink shadow-xs focus:border-brand focus:outline-hidden focus:ring-1 focus:ring-brand disabled:opacity-50"
                     />
                   </div>
                 </div>
 
-                <div className="flex items-center justify-end gap-2 pt-2">
+                <div className="flex flex-wrap items-center justify-end gap-2 pt-2">
                   <button
                     type="button"
                     onClick={() => setActivePanel("none")}
-                    className="rounded-md border border-neutral-300 bg-white px-3 py-1.5 text-xs font-medium text-neutral-700 hover:bg-neutral-50"
+                    className="inline-flex min-h-[44px] items-center justify-center rounded-md border border-line bg-white px-4 py-2 text-xs font-medium text-ink transition-colors hover:bg-surface"
                   >
-                    Cancelar
+                    {t.editVariantPanel.cancel}
                   </button>
                   <button
                     type="submit"
                     disabled={upsertPending}
-                    className="rounded-md bg-neutral-900 px-3 py-1.5 text-xs font-semibold text-white shadow-xs hover:bg-neutral-800 disabled:opacity-50"
+                    className="inline-flex min-h-[44px] items-center justify-center rounded-md bg-brand px-4 py-2 text-xs font-semibold text-white shadow-xs transition-colors hover:bg-brand-hover disabled:opacity-50"
                   >
-                    {upsertPending ? "Guardando..." : "Guardar cambios"}
+                    {upsertPending
+                      ? t.editVariantPanel.submittingButton
+                      : t.editVariantPanel.submitButton}
                   </button>
                 </div>
               </form>
@@ -641,19 +690,23 @@ export function VariantRow({ productId, variant }: VariantRowProps) {
 
       {/* Panel para Ajustar Stock */}
       {activePanel === "stock" && (
-        <tr className="bg-neutral-50">
+        <tr className="bg-surface/30">
           <td colSpan={8} className="px-4 py-4">
-            <div className="rounded-lg border border-neutral-200 bg-white p-4 shadow-2xs">
-              <div className="flex items-center justify-between border-b border-neutral-100 pb-2">
-                <h4 className="text-xs font-semibold uppercase tracking-wider text-neutral-900">
-                  Ajustar inventario ({variant.sku}) — Stock físico actual: {variant.stockOnHand ?? 0}
+            <div className="rounded-lg border border-line bg-white p-4 sm:p-5 shadow-xs">
+              <div className="flex items-center justify-between border-b border-line pb-3">
+                <h4 className="text-xs font-semibold uppercase tracking-wider text-ink">
+                  {format(t.adjustStockPanel.title, {
+                    sku: variant.sku,
+                    stockOnHand: variant.stockOnHand ?? 0,
+                  })}
                 </h4>
                 <button
                   type="button"
+                  aria-label={t.adjustStockPanel.close}
                   onClick={() => setActivePanel("none")}
-                  className="text-xs text-neutral-500 hover:text-neutral-800"
+                  className="flex min-h-[44px] min-w-[44px] items-center justify-center text-xs font-medium text-muted hover:text-ink"
                 >
-                  Cerrar &times;
+                  {t.adjustStockPanel.close}
                 </button>
               </div>
 
@@ -668,10 +721,10 @@ export function VariantRow({ productId, variant }: VariantRowProps) {
 
               {stockState?.success && (
                 <div
-                  className="mt-3 rounded-md border border-emerald-200 bg-emerald-50 p-2.5 text-xs text-emerald-700"
+                  className="mt-3 rounded-md border border-emerald-200 bg-emerald-50 p-2.5 text-xs text-emerald-800"
                   role="status"
                 >
-                  Stock ajustado exitosamente.
+                  {t.adjustStockPanel.successMessage}
                 </div>
               )}
 
@@ -681,52 +734,62 @@ export function VariantRow({ productId, variant }: VariantRowProps) {
 
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
                   <div>
-                    <label className="block text-xs font-medium text-neutral-700">
-                      Ajuste de unidades *
+                    <label
+                      htmlFor={`stock-delta-${variant.id}`}
+                      className="block text-xs font-medium uppercase tracking-wider text-muted"
+                    >
+                      {t.adjustStockPanel.deltaLabel}
                     </label>
                     <input
+                      id={`stock-delta-${variant.id}`}
                       name="delta"
                       type="number"
                       step="1"
                       required
-                      placeholder="Ej: 5 o -2"
+                      placeholder={t.adjustStockPanel.deltaPlaceholder}
                       disabled={stockPending}
-                      className="mt-1 block w-full rounded-md border border-neutral-300 px-2.5 py-1.5 text-xs text-neutral-900 shadow-xs focus:border-neutral-900 focus:outline-hidden focus:ring-1 focus:ring-neutral-900 disabled:opacity-50"
+                      className="mt-1 block min-h-[44px] w-full rounded-md border border-line bg-white px-3 py-2 text-xs sm:text-sm text-ink shadow-xs focus:border-brand focus:outline-hidden focus:ring-1 focus:ring-brand disabled:opacity-50"
                     />
-                    <span className="mt-0.5 block text-2xs text-neutral-500">
-                      Positivo para sumar stock, negativo para restar.
+                    <span className="mt-1 block text-2xs text-muted">
+                      {t.adjustStockPanel.deltaHelp}
                     </span>
                   </div>
 
                   <div className="sm:col-span-2">
-                    <label className="block text-xs font-medium text-neutral-700">
-                      Nota / Motivo (opcional)
+                    <label
+                      htmlFor={`stock-note-${variant.id}`}
+                      className="block text-xs font-medium uppercase tracking-wider text-muted"
+                    >
+                      {t.adjustStockPanel.noteLabel}
                     </label>
                     <input
+                      id={`stock-note-${variant.id}`}
                       name="note"
                       type="text"
                       maxLength={200}
-                      placeholder="Ej: Ingreso de proveedor, corrección física"
+                      placeholder={t.adjustStockPanel.notePlaceholder}
                       disabled={stockPending}
-                      className="mt-1 block w-full rounded-md border border-neutral-300 px-2.5 py-1.5 text-xs text-neutral-900 shadow-xs focus:border-neutral-900 focus:outline-hidden focus:ring-1 focus:ring-neutral-900 disabled:opacity-50"
+                      className="mt-1 block min-h-[44px] w-full rounded-md border border-line bg-white px-3 py-2 text-xs sm:text-sm text-ink shadow-xs focus:border-brand focus:outline-hidden focus:ring-1 focus:ring-brand disabled:opacity-50"
                     />
                   </div>
                 </div>
 
-                <div className="flex items-center justify-end gap-2 pt-2">
+                <div className="flex flex-wrap items-center justify-end gap-2 pt-2">
                   <button
                     type="button"
                     onClick={() => setActivePanel("none")}
-                    className="rounded-md border border-neutral-300 bg-white px-3 py-1.5 text-xs font-medium text-neutral-700 hover:bg-neutral-50"
+                    className="inline-flex min-h-[44px] items-center justify-center rounded-md border border-line bg-white px-4 py-2 text-xs font-medium text-ink transition-colors hover:bg-surface"
                   >
-                    Cancelar
+                    {t.adjustStockPanel.cancel}
                   </button>
                   <button
                     type="submit"
                     disabled={stockPending}
-                    className="rounded-md bg-neutral-900 px-3 py-1.5 text-xs font-semibold text-white shadow-xs hover:bg-neutral-800 disabled:opacity-50"
+                    className="inline-flex min-h-[44px] items-center justify-center rounded-md bg-brand px-4 py-2 text-xs font-semibold text-white shadow-xs transition-colors hover:bg-brand-hover disabled:opacity-50"
                   >
-                    {stockPending ? "Ajustando..." : "Confirmar ajuste"}
+                    {stockPending
+                      ? t.adjustStockPanel.submittingButton
+                      : t.adjustStockPanel.submitButton}
                   </button>
                 </div>
               </form>

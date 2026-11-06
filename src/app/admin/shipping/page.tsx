@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { asc } from "drizzle-orm";
 
@@ -5,16 +6,26 @@ import { ShippingZoneForm } from "@/components/admin/ShippingZoneForm";
 import { requireAdmin } from "@/lib/auth/admin";
 import { getDb } from "@/lib/db";
 import { shippingZones } from "@/lib/db/schema";
+import {
+  adminShippingMessages,
+} from "@/lib/i18n/messages/admin-shipping";
+import { getLocale } from "@/lib/i18n/server";
 import { formatAud } from "@/lib/money";
 
-export const metadata = {
-  title: "Zonas de envío | Admin",
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const locale = await getLocale();
+  const t = adminShippingMessages[locale];
+  return {
+    title: t.meta.listTitle,
+  };
+}
 
 export const dynamic = "force-dynamic";
 
 export default async function AdminShippingZonesPage() {
   await requireAdmin();
+  const locale = await getLocale();
+  const t = adminShippingMessages[locale];
 
   const db = getDb();
   const zones = await db
@@ -25,21 +36,21 @@ export default async function AdminShippingZonesPage() {
   return (
     <div className="space-y-8">
       {/* Header & Breadcrumb */}
-      <div className="border-b border-neutral-200 pb-4">
-        <div className="flex items-center gap-2">
-          <Link href="/admin" className="text-xs text-neutral-500 hover:text-neutral-700">
-            Admin
+      <div className="border-b border-line pb-5">
+        <div className="flex items-center gap-2 text-xs text-muted">
+          <Link href="/admin" className="hover:underline hover:text-ink">
+            {t.breadcrumbs.admin}
           </Link>
-          <span className="text-xs text-neutral-400">/</span>
-          <span className="text-xs text-neutral-700">Envíos</span>
+          <span>/</span>
+          <span>{t.breadcrumbs.shipping}</span>
         </div>
         <div className="mt-1 flex items-center justify-between">
           <div>
-            <h1 className="text-2xl font-semibold tracking-tight text-neutral-900">
-              Zonas de envío
+            <h1 className="text-2xl font-bold tracking-tight text-ink">
+              {t.list.title}
             </h1>
-            <p className="mt-1 text-sm text-neutral-600">
-              Configura tarifas de envío estándar, express y umbrales de envío gratis por región.
+            <p className="mt-1 text-sm text-muted">
+              {t.list.description}
             </p>
           </div>
         </div>
@@ -47,64 +58,68 @@ export default async function AdminShippingZonesPage() {
 
       {/* Tabla de zonas de envío */}
       <div className="space-y-4">
-        <h2 className="text-lg font-medium text-neutral-900">Zonas configuradas</h2>
-        <div className="overflow-hidden rounded-lg border border-neutral-200 bg-white shadow-xs">
+        <div>
+          <h2 className="text-xs font-semibold uppercase tracking-wider text-ink">
+            {t.list.configuredZones}
+          </h2>
+        </div>
+        <div className="overflow-hidden rounded-lg border border-line bg-white shadow-xs">
           <div className="overflow-x-auto">
-            <table className="w-full text-left text-sm text-neutral-600">
-              <thead className="border-b border-neutral-200 bg-neutral-50 text-xs font-medium uppercase tracking-wider text-neutral-500">
+            <table className="w-full text-left text-sm text-ink">
+              <thead className="border-b border-line bg-surface/50 text-xs font-semibold uppercase tracking-wider text-muted">
                 <tr>
                   <th scope="col" className="px-4 py-3">
-                    Pos.
+                    {t.list.table.position}
                   </th>
                   <th scope="col" className="px-4 py-3">
-                    Nombre
+                    {t.list.table.name}
                   </th>
                   <th scope="col" className="px-4 py-3">
-                    Países
+                    {t.list.table.countries}
                   </th>
                   <th scope="col" className="px-4 py-3">
-                    Estándar
+                    {t.list.table.standard}
                   </th>
                   <th scope="col" className="px-4 py-3">
-                    Express
+                    {t.list.table.express}
                   </th>
                   <th scope="col" className="px-4 py-3">
-                    Gratis desde
+                    {t.list.table.freeFrom}
                   </th>
                   <th scope="col" className="px-4 py-3">
-                    Activa
+                    {t.list.table.active}
                   </th>
                   <th scope="col" className="px-4 py-3 text-right">
-                    Acciones
+                    {t.list.table.actions}
                   </th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-neutral-200">
+              <tbody className="divide-y divide-line">
                 {zones.length === 0 ? (
                   <tr>
-                    <td colSpan={8} className="px-4 py-8 text-center text-neutral-500">
-                      No hay zonas de envío configuradas.
+                    <td colSpan={8} className="px-4 py-8 text-center text-muted">
+                      {t.list.table.empty}
                     </td>
                   </tr>
                 ) : (
                   zones.map((zone) => (
-                    <tr key={zone.id} className="hover:bg-neutral-50/50">
-                      <td className="px-4 py-3 font-mono text-xs text-neutral-500">
+                    <tr key={zone.id} className="hover:bg-surface/30 transition-colors">
+                      <td className="px-4 py-3 font-mono text-xs text-muted">
                         {zone.position}
                       </td>
-                      <td className="px-4 py-3 font-medium text-neutral-900">
+                      <td className="px-4 py-3 font-medium text-ink">
                         <div className="flex items-center gap-2">
                           <span>{zone.name}</span>
                           {zone.is_rest_of_world && (
                             <span className="inline-flex items-center rounded-full bg-sky-50 px-2 py-0.5 text-xs font-medium text-sky-800 border border-sky-300">
-                              Resto del mundo
+                              {t.list.table.restOfWorldBadge}
                             </span>
                           )}
                         </div>
                       </td>
-                      <td className="px-4 py-3 text-neutral-600">
+                      <td className="px-4 py-3 text-muted">
                         {zone.is_rest_of_world && zone.countries.length === 0 ? (
-                          <span className="text-neutral-400 italic">Todos (resto)</span>
+                          <span className="text-muted/70 italic">{t.list.table.allRest}</span>
                         ) : zone.countries.length > 0 ? (
                           <span className="font-mono text-xs">
                             {zone.countries.join(", ")}
@@ -113,15 +128,15 @@ export default async function AdminShippingZonesPage() {
                           "—"
                         )}
                       </td>
-                      <td className="px-4 py-3 font-medium text-neutral-900">
+                      <td className="px-4 py-3 font-medium text-ink">
                         {formatAud(zone.standard_cents)}
                       </td>
-                      <td className="px-4 py-3">
+                      <td className="px-4 py-3 text-muted">
                         {zone.express_cents !== null && zone.express_cents !== undefined
                           ? formatAud(zone.express_cents)
                           : "—"}
                       </td>
-                      <td className="px-4 py-3">
+                      <td className="px-4 py-3 text-muted">
                         {zone.free_threshold_cents !== null &&
                         zone.free_threshold_cents !== undefined
                           ? formatAud(zone.free_threshold_cents)
@@ -130,20 +145,20 @@ export default async function AdminShippingZonesPage() {
                       <td className="px-4 py-3">
                         {zone.is_active ? (
                           <span className="inline-flex items-center rounded-full bg-emerald-50 px-2 py-0.5 text-xs font-medium text-emerald-800 border border-emerald-300">
-                            Activa
+                            {t.list.table.activeBadge}
                           </span>
                         ) : (
-                          <span className="inline-flex items-center rounded-full bg-neutral-100 px-2 py-0.5 text-xs font-medium text-neutral-700 border border-neutral-300">
-                            Inactiva
+                          <span className="inline-flex items-center rounded-full bg-surface px-2 py-0.5 text-xs font-medium text-muted border border-line">
+                            {t.list.table.inactiveBadge}
                           </span>
                         )}
                       </td>
                       <td className="px-4 py-3 text-right">
                         <Link
                           href={`/admin/shipping/${zone.id}`}
-                          className="rounded-md border border-neutral-300 bg-white px-2.5 py-1 text-xs font-medium text-neutral-700 shadow-xs hover:bg-neutral-50"
+                          className="inline-flex min-h-[36px] items-center justify-center rounded-md border border-brand bg-white px-3 py-1 text-xs font-semibold text-brand shadow-xs hover:bg-brand/5 transition-colors"
                         >
-                          Editar
+                          {t.list.table.editButton}
                         </Link>
                       </td>
                     </tr>
@@ -156,14 +171,16 @@ export default async function AdminShippingZonesPage() {
       </div>
 
       {/* Formulario Nueva Zona */}
-      <div className="rounded-lg border border-neutral-200 bg-white p-6 shadow-xs">
+      <div className="rounded-lg border border-line bg-white p-6 shadow-xs">
         <div className="mb-6">
-          <h2 className="text-lg font-semibold text-neutral-900">Nueva zona</h2>
-          <p className="mt-1 text-xs text-neutral-600">
-            Crea una nueva zona de envío asignando países específicos o marcándola como Resto del mundo.
+          <h2 className="text-xs font-semibold uppercase tracking-wider text-ink">
+            {t.list.newZoneTitle}
+          </h2>
+          <p className="mt-1 text-xs text-muted">
+            {t.list.newZoneDescription}
           </p>
         </div>
-        <ShippingZoneForm />
+        <ShippingZoneForm t={t} />
       </div>
     </div>
   );
