@@ -1,6 +1,7 @@
 "use server";
 
 import { redirect } from "next/navigation";
+import { revalidatePath } from "next/cache";
 import { eq, inArray, sql } from "drizzle-orm";
 import { z } from "zod";
 
@@ -314,5 +315,7 @@ export async function placeTransferOrder(
     throw err;
   }
 
+  // El carrito pasa a "converted": refrescar el contador del header.
+  revalidatePath("/", "layout");
   redirect(`/order/${orderId}`);
 }

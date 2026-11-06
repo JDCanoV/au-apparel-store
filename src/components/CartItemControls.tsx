@@ -23,6 +23,7 @@ export function CartItemControls({
   itemId,
   quantity,
   productTitle,
+  variantTitle,
   labels,
 }: CartItemControlsProps) {
   const [isPending, startTransition] = useTransition();
@@ -40,7 +41,7 @@ export function CartItemControls({
     });
   };
 
-  const titleWithVariant = productTitle;
+  const titleWithVariant = variantTitle ? `${productTitle} (${variantTitle})` : productTitle;
 
   return (
     <div className="flex items-center gap-4">

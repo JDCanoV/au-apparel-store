@@ -106,18 +106,3 @@ export async function removeCartItem(itemId: string) {
   revalidatePath("/cart");
   revalidatePath("/", "layout");
 }
-
-/** Wrapper para usar como `action` de un <form> en el Server Component. */
-export async function removeCartItemFormAction(formData: FormData) {
-  const itemId = String(formData.get("item_id") ?? "");
-  if (!itemId) return;
-  await removeCartItem(itemId);
-}
-
-/** Wrapper para actualizar cantidad como `action` de un <form> */
-export async function updateCartItemFormAction(formData: FormData) {
-  const itemId = String(formData.get("item_id") ?? "");
-  const quantity = Number(formData.get("quantity") ?? 1);
-  if (!itemId) return;
-  await updateCartItem(itemId, quantity);
-}
