@@ -4,16 +4,13 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 
 import { isAdminUser } from "@/lib/auth/admin";
+import { adminOrdersMessages } from "@/lib/i18n/messages/admin-orders";
+import { getLocale } from "@/lib/i18n/server";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
 export type AdminAuthActionState = {
   error?: string | null;
 };
-
-const loginSchema = z.object({
-  email: z.string().trim().email("Email inválido"),
-  password: z.string().min(1, "La contraseña es requerida"),
-});
 
 /**
  * Server action para iniciar sesión en el panel de administración.
@@ -24,6 +21,14 @@ export async function login(
   _prevState: AdminAuthActionState,
   formData: FormData,
 ): Promise<AdminAuthActionState> {
+  const locale = await getLocale();
+  const t = adminOrdersMessages[locale].login;
+
+  const loginSchema = z.object({
+    email: z.string().trim().email(t.errors.invalidEmail),
+    password: z.string().min(1, t.errors.passwordRequired),
+  });
+
   const parsed = loginSchema.safeParse({
     email: formData.get("email"),
     password: formData.get("password"),
@@ -31,7 +36,7 @@ export async function login(
 
   if (!parsed.success) {
     return {
-      error: parsed.error.issues[0]?.message ?? "Datos inválidos",
+      error: parsed.error.issues[0]?.message ?? t.errors.invalidData,
     };
   }
 
@@ -42,12 +47,12 @@ export async function login(
   });
 
   if (error || !data.user) {
-    return { error: "Credenciales inválidas" };
+    return { error: t.errors.invalidCredentials };
   }
 
   if (!isAdminUser(data.user)) {
     await supabase.auth.signOut();
-    return { error: "Acceso no autorizado" };
+    return { error: t.errors.unauthorized };
   }
 
   redirect("/admin");
