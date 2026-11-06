@@ -30,21 +30,13 @@ export type CatalogErrorCode =
   | "STOCK_ADJUSTMENT_INVALID";
 
 export class CatalogError extends Error {
-  readonly code?: CatalogErrorCode;
-
-  constructor(message: string, code?: CatalogErrorCode, options?: ErrorOptions);
-  constructor(message: string, options?: ErrorOptions);
   constructor(
     message: string,
-    codeOrOptions?: CatalogErrorCode | ErrorOptions,
-    maybeOptions?: ErrorOptions,
+    readonly code: CatalogErrorCode,
+    options?: ErrorOptions,
   ) {
-    const options = typeof codeOrOptions === "object" ? codeOrOptions : maybeOptions;
     super(message, options);
     this.name = "CatalogError";
-    if (typeof codeOrOptions === "string") {
-      this.code = codeOrOptions;
-    }
   }
 }
 

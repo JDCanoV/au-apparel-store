@@ -4,7 +4,7 @@ import { CatalogError } from "../src/lib/admin-catalog";
 import { adminCatalogMessages } from "../src/lib/i18n/messages/admin-catalog";
 import { adminShippingMessages } from "../src/lib/i18n/messages/admin-shipping";
 import { MoneyInputError, parseAudToCents } from "../src/lib/money-input";
-import { validateImageFileCode } from "../src/lib/product-images";
+import { validateImageFile } from "../src/lib/product-images";
 
 describe("CatalogError with error codes", () => {
   it("stores code on the error instance", () => {
@@ -26,37 +26,32 @@ describe("CatalogError with error codes", () => {
     }
   });
 
-  it("handles backwards-compatible constructor without code", () => {
-    const err = new CatalogError("Legacy error");
-    expect(err.code).toBeUndefined();
-    expect(err.message).toBe("Legacy error");
-  });
 });
 
-describe("validateImageFileCode", () => {
+describe("validateImageFile", () => {
   it("returns EMPTY_FILE for empty file", () => {
-    expect(validateImageFileCode({ type: "image/png", size: 0 })).toBe("EMPTY_FILE");
+    expect(validateImageFile({ type: "image/png", size: 0 })).toBe("EMPTY_FILE");
   });
 
   it("returns UNSUPPORTED_TYPE for non-image or unsupported mime", () => {
-    expect(validateImageFileCode({ type: "application/pdf", size: 100 })).toBe(
+    expect(validateImageFile({ type: "application/pdf", size: 100 })).toBe(
       "UNSUPPORTED_TYPE",
     );
-    expect(validateImageFileCode({ type: "image/gif", size: 100 })).toBe(
+    expect(validateImageFile({ type: "image/gif", size: 100 })).toBe(
       "UNSUPPORTED_TYPE",
     );
   });
 
   it("returns SIZE_EXCEEDED when file exceeds 5MB", () => {
     expect(
-      validateImageFileCode({ type: "image/jpeg", size: 5 * 1024 * 1024 + 1 }),
+      validateImageFile({ type: "image/jpeg", size: 5 * 1024 * 1024 + 1 }),
     ).toBe("SIZE_EXCEEDED");
   });
 
   it("returns null for valid image file", () => {
-    expect(validateImageFileCode({ type: "image/jpeg", size: 1024 })).toBeNull();
-    expect(validateImageFileCode({ type: "image/png", size: 1024 })).toBeNull();
-    expect(validateImageFileCode({ type: "image/webp", size: 1024 })).toBeNull();
+    expect(validateImageFile({ type: "image/jpeg", size: 1024 })).toBeNull();
+    expect(validateImageFile({ type: "image/png", size: 1024 })).toBeNull();
+    expect(validateImageFile({ type: "image/webp", size: 1024 })).toBeNull();
   });
 });
 

@@ -23,7 +23,7 @@ export type ImageFileErrorCode =
 /**
  * Valida el tipo MIME y el tamaño de un archivo de imagen devolviendo un código de error o null.
  */
-export function validateImageFileCode(file: ImageFileInput): ImageFileErrorCode | null {
+export function validateImageFile(file: ImageFileInput): ImageFileErrorCode | null {
   if (file.size <= 0) {
     return "EMPTY_FILE";
   }
@@ -37,24 +37,6 @@ export function validateImageFileCode(file: ImageFileInput): ImageFileErrorCode 
   }
 
   return null;
-}
-
-/**
- * Valida el tipo MIME y el tamaño de un archivo de imagen.
- * Devuelve un mensaje de error en español o null si es válido.
- */
-export function validateImageFile(file: ImageFileInput): string | null {
-  const code = validateImageFileCode(file);
-  if (!code) return null;
-
-  switch (code) {
-    case "EMPTY_FILE":
-      return "El archivo de imagen no puede estar vacío.";
-    case "UNSUPPORTED_TYPE":
-      return "Formato no compatible. Solo se permiten imágenes JPEG, PNG o WebP.";
-    case "SIZE_EXCEEDED":
-      return "La imagen supera el tamaño máximo permitido de 5 MB.";
-  }
 }
 
 /**

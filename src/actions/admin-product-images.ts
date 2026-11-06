@@ -14,7 +14,7 @@ import {
 import { getLocale } from "@/lib/i18n/server";
 import {
   buildImagePath,
-  validateImageFileCode,
+  validateImageFile,
 } from "@/lib/product-images";
 import { getSupabaseAdmin } from "@/lib/supabase/admin";
 
@@ -107,7 +107,7 @@ export async function uploadProductImageAction(
     };
   }
 
-  const fileErrorCode = validateImageFileCode({
+  const fileErrorCode = validateImageFile({
     type: rawFile.type,
     size: rawFile.size,
   });
