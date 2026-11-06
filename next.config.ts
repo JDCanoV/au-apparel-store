@@ -2,6 +2,8 @@ import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
   images: {
+    // Next 16 bloquea optimizar imagenes de IPs locales; solo en dev para el Supabase local (127.0.0.1).
+    dangerouslyAllowLocalIP: process.env.NODE_ENV === "development",
     // Supabase Storage (bucket product-images)
     remotePatterns: [
       { protocol: "https", hostname: "**.supabase.co" },

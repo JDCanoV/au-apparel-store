@@ -1,0 +1,44 @@
+const en = {
+  title: "Shop all",
+  subtitle: "Timeless minimalist apparel crafted for Australian living.",
+  referenceNotice: "Approximate reference. Charged in AUD.",
+  badges: {
+    new: "New",
+    soldOut: "Sold out",
+  },
+  price: {
+    from: "From {price}",
+  },
+  setup: {
+    dbNotConfiguredTitle: "Catalog unavailable",
+    dbNotConfiguredDesc:
+      "DATABASE_URL is not configured in .env.local. Please check your configuration.",
+    emptyTitle: "No products",
+    emptyDesc:
+      "No products found in the catalog. Add products from the admin or run the catalog seed.",
+  },
+};
+
+const es: typeof en = {
+  title: "Toda la tienda",
+  subtitle: "Prendas minimalistas y atemporales diseñadas para Australia.",
+  referenceNotice: "Referencia aproximada. Se cobra en AUD.",
+  badges: {
+    new: "Nuevo",
+    soldOut: "Agotado",
+  },
+  price: {
+    from: "Desde {price}",
+  },
+  setup: {
+    dbNotConfiguredTitle: "Catálogo no disponible",
+    dbNotConfiguredDesc:
+      "Falta configurar DATABASE_URL en .env.local y aplicar la migración supabase/migrations/0001_init.sql.",
+    emptyTitle: "Sin productos",
+    emptyDesc:
+      "Aplicaste la migración pero la tabla products está vacía. Corré el seed de catálogo o cargá productos desde el admin.",
+  },
+};
+
+export const shopMessages = { en, es };
+export type ShopMessages = typeof en;
