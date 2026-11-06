@@ -41,7 +41,7 @@ export class CatalogError extends Error {
 }
 
 // Drizzle wraps Postgres errors (DrizzleQueryError): the code and RAISE text live in `cause`.
-function pgError(err: unknown): { code?: string; message: string } {
+export function pgError(err: unknown): { code?: string; message: string } {
   const cause = err instanceof Error ? err.cause : undefined;
   const source = cause && typeof cause === "object" ? cause : err;
   const code = source && typeof source === "object" && "code" in source ? String(source.code) : undefined;

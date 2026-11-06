@@ -83,6 +83,7 @@ export const categories = pgTable(
     }),
     slug: text("slug").notNull().unique(),
     name: text("name").notNull(),
+    name_es: text("name_es"),
     description: text("description"),
     position: integer("position").notNull().default(0),
     is_active: boolean("is_active").notNull().default(true),
@@ -743,6 +744,8 @@ export const webhookEvents = pgTable(
 // ---------------------------------------------------------------------
 // Tipos inferidos
 // ---------------------------------------------------------------------
+export type Category = typeof categories.$inferSelect;
+export type ProductCategory = typeof productCategories.$inferSelect;
 export type Product = typeof products.$inferSelect;
 export type Variant = typeof variants.$inferSelect;
 export type Inventory = typeof inventory.$inferSelect;
