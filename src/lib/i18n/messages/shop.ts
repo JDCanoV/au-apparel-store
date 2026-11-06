@@ -9,6 +9,13 @@ const en = {
   price: {
     from: "From {price}",
   },
+  categoriesNavAriaLabel: "Filter by category",
+  allCategories: "All",
+  emptyCategoryTitle: "No products found",
+  emptyCategoryDesc: "There are no active products in {category} at the moment.",
+  viewAllProducts: "View all products",
+  categoryNotFoundNotice:
+    "The selected category was not found or is unavailable. Showing all products.",
   setup: {
     dbNotConfiguredTitle: "Catalog unavailable",
     dbNotConfiguredDesc:
@@ -30,6 +37,13 @@ const es: typeof en = {
   price: {
     from: "Desde {price}",
   },
+  categoriesNavAriaLabel: "Filtrar por categoría",
+  allCategories: "Todo",
+  emptyCategoryTitle: "Sin productos",
+  emptyCategoryDesc: "No hay productos activos en {category} en este momento.",
+  viewAllProducts: "Ver todos los productos",
+  categoryNotFoundNotice:
+    "La categoría seleccionada no existe o no está disponible. Mostrando todos los productos.",
   setup: {
     dbNotConfiguredTitle: "Catálogo no disponible",
     dbNotConfiguredDesc:
