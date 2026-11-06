@@ -12,21 +12,21 @@ import { getLocale } from "@/lib/i18n/server";
 const poppins = Poppins({
   subsets: ["latin"],
   weight: ["300", "400", "500", "600"],
-  variable: "--font-sans",
+  variable: "--font-poppins",
   display: "swap",
 });
 
 const rubik = Rubik({
   subsets: ["latin"],
   weight: ["400", "500"],
-  variable: "--font-display",
+  variable: "--font-rubik",
   display: "swap",
 });
 
 const cormorantGaramond = Cormorant_Garamond({
   subsets: ["latin"],
   weight: ["500"],
-  variable: "--font-logo",
+  variable: "--font-cormorant",
   display: "swap",
 });
 

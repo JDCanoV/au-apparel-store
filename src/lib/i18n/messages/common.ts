@@ -59,7 +59,7 @@ const es: typeof en = {
     newIn: "Novedades",
     helpTitle: "Ayuda",
     whatsappContact: "Contacto por WhatsApp",
-    returnsNotice: "Returns & refunds según Australian Consumer Law.",
+    returnsNotice: "Devoluciones y reembolsos según la Australian Consumer Law.",
     paymentsTitle: "Pagos",
     paymentsDesc: "Transferencia bancaria en AUD, GST incluido.",
     copyright: "© {year} AU Apparel",
