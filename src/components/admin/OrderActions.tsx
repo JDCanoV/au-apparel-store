@@ -7,12 +7,14 @@ import {
   confirmPaymentAction,
   type AdminOrderActionState,
 } from "@/actions/admin-orders";
+import type { AdminOrdersMessages } from "@/lib/i18n/messages/admin-orders";
 
 interface OrderActionsProps {
   orderId: string;
+  t: AdminOrdersMessages["actions"];
 }
 
-export function OrderActions({ orderId }: OrderActionsProps) {
+export function OrderActions({ orderId, t }: OrderActionsProps) {
   const [confirmState, confirmFormAction, confirmPending] = useActionState<
     AdminOrderActionState,
     FormData
@@ -24,9 +26,7 @@ export function OrderActions({ orderId }: OrderActionsProps) {
   >(cancelOrderAction, null);
 
   const handleCancelSubmit = (e: React.FormEvent<HTMLFormElement>) => {
-    const ok = window.confirm(
-      "¿Estás seguro de que deseas cancelar este pedido? Esta acción liberará el stock reservado y no se puede deshacer.",
-    );
+    const ok = window.confirm(t.cancel.confirmPrompt);
     if (!ok) {
       e.preventDefault();
     }
@@ -34,13 +34,13 @@ export function OrderActions({ orderId }: OrderActionsProps) {
 
   return (
     <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-      {/* Formulario de Confirmación de Pago */}
-      <div className="rounded-lg border border-neutral-200 bg-white p-6 shadow-xs">
-        <h3 className="text-base font-semibold text-neutral-900">
-          Confirmar pago por transferencia
+      {/* Confirm Bank Transfer Form */}
+      <div className="rounded-lg border border-line bg-white p-6 shadow-xs">
+        <h3 className="text-base font-semibold text-ink">
+          {t.confirm.title}
         </h3>
-        <p className="mt-1 text-xs text-neutral-600">
-          Registra el pago como completado y descuenta definitivamente las unidades del stock físico.
+        <p className="mt-1 text-xs text-muted">
+          {t.confirm.description}
         </p>
 
         {confirmState?.error && (
@@ -58,8 +58,8 @@ export function OrderActions({ orderId }: OrderActionsProps) {
             role="status"
           >
             {confirmState.status === "already_paid"
-              ? "El pedido ya se encontraba pagado."
-              : "Pago confirmado exitosamente."}
+              ? t.confirm.successAlreadyPaid
+              : t.confirm.successConfirmed}
           </div>
         )}
 
@@ -69,36 +69,38 @@ export function OrderActions({ orderId }: OrderActionsProps) {
           <div>
             <label
               htmlFor="transferReference"
-              className="block text-xs font-medium uppercase tracking-wider text-neutral-700"
+              className="block text-xs font-medium uppercase tracking-wider text-muted"
             >
-              Referencia de transferencia (opcional)
+              {t.confirm.refLabel}
             </label>
             <input
               id="transferReference"
               name="transferReference"
               type="text"
               maxLength={100}
-              placeholder="Ej: TXN-984214, Comprobante WhatsApp"
+              placeholder={t.confirm.refPlaceholder}
               disabled={confirmPending}
-              className="mt-1 block w-full rounded-md border border-neutral-300 px-3 py-2 text-sm text-neutral-900 shadow-xs focus:border-neutral-900 focus:outline-hidden focus:ring-1 focus:ring-neutral-900 disabled:opacity-50"
+              className="mt-1 block w-full rounded-md border border-line px-3 py-2 text-sm text-ink shadow-xs focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand disabled:opacity-50"
             />
           </div>
 
           <button
             type="submit"
             disabled={confirmPending || cancelPending}
-            className="inline-flex w-full items-center justify-center rounded-md bg-emerald-600 px-4 py-2 text-sm font-semibold text-white shadow-xs transition-colors hover:bg-emerald-500 disabled:opacity-50"
+            className="inline-flex w-full items-center justify-center rounded-md bg-brand px-4 py-3 text-sm font-medium text-white shadow-xs transition-colors hover:bg-brand-hover focus:outline-none focus:ring-2 focus:ring-brand focus:ring-offset-2 disabled:opacity-50 min-h-[44px] cursor-pointer"
           >
-            {confirmPending ? "Confirmando pago..." : "Confirmar pago"}
+            {confirmPending ? t.confirm.submitting : t.confirm.submit}
           </button>
         </form>
       </div>
 
-      {/* Formulario de Cancelación */}
-      <div className="rounded-lg border border-neutral-200 bg-white p-6 shadow-xs">
-        <h3 className="text-base font-semibold text-neutral-900">Cancelar pedido</h3>
-        <p className="mt-1 text-xs text-neutral-600">
-          Cancela el pedido y libera inmediatamente el stock reservado de nuevo a disponibilidad.
+      {/* Cancel Order Form */}
+      <div className="rounded-lg border border-line bg-white p-6 shadow-xs">
+        <h3 className="text-base font-semibold text-ink">
+          {t.cancel.title}
+        </h3>
+        <p className="mt-1 text-xs text-muted">
+          {t.cancel.description}
         </p>
 
         {cancelState?.error && (
@@ -116,8 +118,8 @@ export function OrderActions({ orderId }: OrderActionsProps) {
             role="status"
           >
             {cancelState.status === "already_cancelled"
-              ? "El pedido ya se encontraba cancelado."
-              : "Pedido cancelado y stock liberado."}
+              ? t.cancel.successAlreadyCancelled
+              : t.cancel.successCancelled}
           </div>
         )}
 
@@ -131,27 +133,27 @@ export function OrderActions({ orderId }: OrderActionsProps) {
           <div>
             <label
               htmlFor="reason"
-              className="block text-xs font-medium uppercase tracking-wider text-neutral-700"
+              className="block text-xs font-medium uppercase tracking-wider text-muted"
             >
-              Motivo de cancelación (opcional)
+              {t.cancel.reasonLabel}
             </label>
             <input
               id="reason"
               name="reason"
               type="text"
               maxLength={300}
-              placeholder="Ej: Plazo de pago expirado, comprobante inválido"
+              placeholder={t.cancel.reasonPlaceholder}
               disabled={cancelPending}
-              className="mt-1 block w-full rounded-md border border-neutral-300 px-3 py-2 text-sm text-neutral-900 shadow-xs focus:border-neutral-900 focus:outline-hidden focus:ring-1 focus:ring-neutral-900 disabled:opacity-50"
+              className="mt-1 block w-full rounded-md border border-line px-3 py-2 text-sm text-ink shadow-xs focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand disabled:opacity-50"
             />
           </div>
 
           <button
             type="submit"
             disabled={confirmPending || cancelPending}
-            className="inline-flex w-full items-center justify-center rounded-md bg-red-600 px-4 py-2 text-sm font-semibold text-white shadow-xs transition-colors hover:bg-red-500 disabled:opacity-50"
+            className="inline-flex w-full items-center justify-center rounded-md border border-red-600 bg-white px-4 py-3 text-sm font-medium text-red-700 shadow-xs transition-colors hover:bg-red-50 focus:outline-none focus:ring-2 focus:ring-red-500 focus:ring-offset-2 disabled:opacity-50 min-h-[44px] cursor-pointer"
           >
-            {cancelPending ? "Cancelando pedido..." : "Cancelar pedido"}
+            {cancelPending ? t.cancel.submitting : t.cancel.submit}
           </button>
         </form>
       </div>

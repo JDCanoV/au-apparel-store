@@ -260,6 +260,12 @@ describe.skipIf(!url)(
         await expect(confirmBankTransfer(db, { orderId, adminId })).rejects.toThrow(
           "El pedido esta cancelado o vencido",
         );
+        try {
+          await confirmBankTransfer(db, { orderId, adminId });
+        } catch (err) {
+          expect(err).toBeInstanceOf(AdminOrderError);
+          expect((err as AdminOrderError).code).toBe("order_cancelled_or_expired");
+        }
       }));
 
     it("cannot cancel a paid order", () =>
@@ -277,6 +283,33 @@ describe.skipIf(!url)(
         await expect(cancelOrder(db, { orderId, adminId })).rejects.toThrow(
           "No se puede cancelar un pedido pagado",
         );
+        try {
+          await cancelOrder(db, { orderId, adminId });
+        } catch (err) {
+          expect(err).toBeInstanceOf(AdminOrderError);
+          expect((err as AdminOrderError).code).toBe("order_already_paid");
+        }
+      }));
+
+    it("throws AdminOrderError with order_not_found code when order does not exist", () =>
+      inTx(async (tx) => {
+        const db = createTestDb(tx);
+        const adminId = await getAdminId(tx);
+        const fakeId = crypto.randomUUID();
+
+        try {
+          await confirmBankTransfer(db, { orderId: fakeId, adminId });
+        } catch (err) {
+          expect(err).toBeInstanceOf(AdminOrderError);
+          expect((err as AdminOrderError).code).toBe("order_not_found");
+        }
+
+        try {
+          await cancelOrder(db, { orderId: fakeId, adminId });
+        } catch (err) {
+          expect(err).toBeInstanceOf(AdminOrderError);
+          expect((err as AdminOrderError).code).toBe("order_not_found");
+        }
       }));
   },
 );

@@ -12,15 +12,23 @@ import type * as schema from "./db/schema";
 export type AdminOrdersDb = PostgresJsDatabase<typeof schema>;
 export type AdminOrdersTx = Parameters<Parameters<AdminOrdersDb["transaction"]>[0]>[0];
 
+export type AdminOrderErrorCode =
+  | "order_not_found"
+  | "order_cancelled_or_expired"
+  | "order_already_paid";
+
 /**
  * Error de dominio para operaciones sobre pedidos en el panel admin.
  * Permite distinguir errores de validación/negocio esperados de fallos
  * inesperados de infraestructura (ej: base de datos / SQL).
  */
 export class AdminOrderError extends Error {
-  constructor(message: string) {
+  readonly code: AdminOrderErrorCode;
+
+  constructor(message: string, code: AdminOrderErrorCode) {
     super(message);
     this.name = "AdminOrderError";
+    this.code = code;
   }
 }
 
@@ -55,7 +63,7 @@ export async function confirmBankTransfer(
       .for("update");
 
     if (!order) {
-      throw new AdminOrderError("Pedido no encontrado");
+      throw new AdminOrderError("Pedido no encontrado", "order_not_found");
     }
 
     if (order.payment_status === "paid") {
@@ -63,7 +71,10 @@ export async function confirmBankTransfer(
     }
 
     if (order.payment_status !== "pending" || order.payment_method !== "bank_transfer") {
-      throw new AdminOrderError("El pedido esta cancelado o vencido");
+      throw new AdminOrderError(
+        "El pedido esta cancelado o vencido",
+        "order_cancelled_or_expired",
+      );
     }
 
     const activeReservations = await tx
@@ -151,7 +162,7 @@ export async function cancelOrder(
       .for("update");
 
     if (!order) {
-      throw new AdminOrderError("Pedido no encontrado");
+      throw new AdminOrderError("Pedido no encontrado", "order_not_found");
     }
 
     if (order.payment_status === "cancelled") {
@@ -159,7 +170,10 @@ export async function cancelOrder(
     }
 
     if (order.payment_status === "paid") {
-      throw new AdminOrderError("No se puede cancelar un pedido pagado");
+      throw new AdminOrderError(
+        "No se puede cancelar un pedido pagado",
+        "order_already_paid",
+      );
     }
 
     const activeReservations = await tx
