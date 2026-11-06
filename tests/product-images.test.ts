@@ -27,7 +27,7 @@ describe("validateImageFile", () => {
       type: "image/png",
       size: MAX_IMAGE_SIZE_BYTES + 1,
     });
-    expect(error).toContain("5 MB");
+    expect(error).toBe("SIZE_EXCEEDED");
   });
 
   it("rechaza archivos vacíos", () => {

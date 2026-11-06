@@ -10,8 +10,31 @@ export type AdminCatalogTx = Parameters<Parameters<AdminCatalogDb["transaction"]
 /**
  * Domain error for catalog operations in the admin panel.
  */
+export type CatalogErrorCode =
+  | "TITLE_REQUIRED"
+  | "SLUG_INVALID"
+  | "STATUS_INVALID"
+  | "SLUG_CONFLICT"
+  | "PRODUCT_NOT_FOUND"
+  | "TITLE_EMPTY"
+  | "SKU_REQUIRED"
+  | "VARIANT_TITLE_REQUIRED"
+  | "PRICE_INVALID"
+  | "COMPARE_AT_PRICE_INVALID"
+  | "COMPARE_AT_PRICE_LOWER"
+  | "SKU_CONFLICT"
+  | "VARIANT_NOT_FOUND"
+  | "STOCK_DELTA_ZERO"
+  | "ADMIN_ID_REQUIRED"
+  | "VARIANT_ID_REQUIRED"
+  | "STOCK_ADJUSTMENT_INVALID";
+
 export class CatalogError extends Error {
-  constructor(message: string, options?: ErrorOptions) {
+  constructor(
+    message: string,
+    readonly code: CatalogErrorCode,
+    options?: ErrorOptions,
+  ) {
     super(message, options);
     this.name = "CatalogError";
   }
@@ -51,12 +74,12 @@ export async function createProduct(
   { title, slug, description, status = "draft" }: CreateProductParams,
 ): Promise<schema.Product> {
   const cleanTitle = title?.trim();
-  if (!cleanTitle) throw new CatalogError("El título del producto es obligatorio");
+  if (!cleanTitle) throw new CatalogError("El título del producto es obligatorio", "TITLE_REQUIRED");
 
   const cleanSlug = slug?.trim() ? slugify(slug) : slugify(cleanTitle);
-  if (!cleanSlug) throw new CatalogError("El slug del producto no es válido");
+  if (!cleanSlug) throw new CatalogError("El slug del producto no es válido", "SLUG_INVALID");
   if (!["draft", "active", "archived"].includes(status)) {
-    throw new CatalogError("Estado de producto inválido");
+    throw new CatalogError("Estado de producto inválido", "STATUS_INVALID");
   }
 
   return await db.transaction(async (tx) => {
@@ -67,7 +90,7 @@ export async function createProduct(
       .limit(1);
 
     if (existing.length > 0) {
-      throw new CatalogError(`Ya existe un producto con el slug "${cleanSlug}"`);
+      throw new CatalogError(`Ya existe un producto con el slug "${cleanSlug}"`, "SLUG_CONFLICT");
     }
 
     try {
@@ -85,7 +108,7 @@ export async function createProduct(
     } catch (err: unknown) {
       if (err instanceof CatalogError) throw err;
       if (pgError(err).code === "23505") {
-        throw new CatalogError(`Ya existe un producto con el slug "${cleanSlug}"`, { cause: err });
+        throw new CatalogError(`Ya existe un producto con el slug "${cleanSlug}"`, "SLUG_CONFLICT", { cause: err });
       }
       throw err;
     }
@@ -110,15 +133,15 @@ export async function updateProduct(
       .where(eq(products.id, productId))
       .limit(1);
 
-    if (!existing) throw new CatalogError("Producto no encontrado");
+    if (!existing) throw new CatalogError("Producto no encontrado", "PRODUCT_NOT_FOUND");
     if (title !== undefined && !title.trim()) {
-      throw new CatalogError("El título no puede estar vacío");
+      throw new CatalogError("El título no puede estar vacío", "TITLE_EMPTY");
     }
 
     let nextSlug: string | undefined;
     if (slug !== undefined && slug !== null) {
       const cleanSlug = slugify(slug);
-      if (!cleanSlug) throw new CatalogError("El slug provisto no es válido");
+      if (!cleanSlug) throw new CatalogError("El slug provisto no es válido", "SLUG_INVALID");
 
       if (cleanSlug !== existing.slug) {
         const conflict = await tx
@@ -128,7 +151,7 @@ export async function updateProduct(
           .limit(1);
 
         if (conflict.length > 0) {
-          throw new CatalogError(`Ya existe un producto con el slug "${cleanSlug}"`);
+          throw new CatalogError(`Ya existe un producto con el slug "${cleanSlug}"`, "SLUG_CONFLICT");
         }
       }
       nextSlug = cleanSlug;
@@ -149,7 +172,7 @@ export async function updateProduct(
     } catch (err: unknown) {
       if (err instanceof CatalogError) throw err;
       if (pgError(err).code === "23505") {
-        throw new CatalogError("Ya existe un producto con ese slug", { cause: err });
+        throw new CatalogError("Ya existe un producto con ese slug", "SLUG_CONFLICT", { cause: err });
       }
       throw err;
     }
@@ -166,7 +189,7 @@ export async function setProductStatus(
   { productId, status }: SetProductStatusParams,
 ): Promise<schema.Product> {
   if (!["draft", "active", "archived"].includes(status)) {
-    throw new CatalogError("Estado de producto inválido");
+    throw new CatalogError("Estado de producto inválido", "STATUS_INVALID");
   }
 
   return await db.transaction(async (tx) => {
@@ -176,7 +199,7 @@ export async function setProductStatus(
       .where(eq(products.id, productId))
       .limit(1);
 
-    if (!existing) throw new CatalogError("Producto no encontrado");
+    if (!existing) throw new CatalogError("Producto no encontrado", "PRODUCT_NOT_FOUND");
 
     const [updated] = await tx
       .update(products)
@@ -206,21 +229,21 @@ export async function upsertVariant(
   { productId, variantId, sku, title, priceCents, compareAtPriceCents }: UpsertVariantParams,
 ): Promise<schema.Variant> {
   const cleanSku = sku?.trim();
-  if (!cleanSku) throw new CatalogError("El SKU es obligatorio");
+  if (!cleanSku) throw new CatalogError("El SKU es obligatorio", "SKU_REQUIRED");
 
   const cleanTitle = title?.trim();
-  if (!cleanTitle) throw new CatalogError("El título de la variante es obligatorio");
+  if (!cleanTitle) throw new CatalogError("El título de la variante es obligatorio", "VARIANT_TITLE_REQUIRED");
 
   if (!Number.isInteger(priceCents) || priceCents < 0) {
-    throw new CatalogError("El precio debe ser un número entero mayor o igual a 0");
+    throw new CatalogError("El precio debe ser un número entero mayor o igual a 0", "PRICE_INVALID");
   }
 
   if (compareAtPriceCents !== undefined && compareAtPriceCents !== null) {
     if (!Number.isInteger(compareAtPriceCents) || compareAtPriceCents < 0) {
-      throw new CatalogError("El precio de comparación debe ser un número entero mayor o igual a 0");
+      throw new CatalogError("El precio de comparación debe ser un número entero mayor o igual a 0", "COMPARE_AT_PRICE_INVALID");
     }
     if (compareAtPriceCents < priceCents) {
-      throw new CatalogError("El precio de comparación debe ser mayor o igual al precio");
+      throw new CatalogError("El precio de comparación debe ser mayor o igual al precio", "COMPARE_AT_PRICE_LOWER");
     }
   }
 
@@ -231,7 +254,7 @@ export async function upsertVariant(
       .where(eq(products.id, productId))
       .limit(1);
 
-    if (!product) throw new CatalogError("Producto no encontrado");
+    if (!product) throw new CatalogError("Producto no encontrado", "PRODUCT_NOT_FOUND");
 
     const skuFilter = variantId
       ? and(eq(variants.sku, cleanSku), ne(variants.id, variantId))
@@ -244,7 +267,7 @@ export async function upsertVariant(
       .limit(1);
 
     if (duplicateSku.length > 0) {
-      throw new CatalogError(`Ya existe una variante con el SKU "${cleanSku}"`);
+      throw new CatalogError(`Ya existe una variante con el SKU "${cleanSku}"`, "SKU_CONFLICT");
     }
 
     try {
@@ -257,7 +280,7 @@ export async function upsertVariant(
           .where(eq(variants.id, variantId))
           .limit(1);
 
-        if (!existing) throw new CatalogError("Variante no encontrada");
+        if (!existing) throw new CatalogError("Variante no encontrada", "VARIANT_NOT_FOUND");
 
         const [updated] = await tx
           .update(variants)
@@ -296,7 +319,7 @@ export async function upsertVariant(
     } catch (err: unknown) {
       if (err instanceof CatalogError) throw err;
       if (pgError(err).code === "23505") {
-        throw new CatalogError(`Ya existe una variante con el SKU "${cleanSku}"`, { cause: err });
+        throw new CatalogError(`Ya existe una variante con el SKU "${cleanSku}"`, "SKU_CONFLICT", { cause: err });
       }
       throw err;
     }
@@ -319,10 +342,10 @@ export async function adjustVariantStock(
   { variantId, delta, adminId, note }: AdjustVariantStockParams,
 ): Promise<AdjustVariantStockResult> {
   if (!Number.isInteger(delta) || delta === 0) {
-    throw new CatalogError("El ajuste de stock debe ser un número entero distinto de 0");
+    throw new CatalogError("El ajuste de stock debe ser un número entero distinto de 0", "STOCK_DELTA_ZERO");
   }
-  if (!adminId?.trim()) throw new CatalogError("El identificador del admin es obligatorio");
-  if (!variantId?.trim()) throw new CatalogError("El identificador de la variante es obligatorio");
+  if (!adminId?.trim()) throw new CatalogError("El identificador del admin es obligatorio", "ADMIN_ID_REQUIRED");
+  if (!variantId?.trim()) throw new CatalogError("El identificador de la variante es obligatorio", "VARIANT_ID_REQUIRED");
 
   return await db.transaction(async (tx) => {
     const [variant] = await tx
@@ -331,7 +354,7 @@ export async function adjustVariantStock(
       .where(eq(variants.id, variantId))
       .limit(1);
 
-    if (!variant) throw new CatalogError("Variante no encontrada");
+    if (!variant) throw new CatalogError("Variante no encontrada", "VARIANT_NOT_FOUND");
 
     try {
       const result = await tx.execute(
@@ -351,6 +374,7 @@ export async function adjustVariantStock(
       if (pgError(err).message.includes("AJUSTE_INVALIDO")) {
         throw new CatalogError(
           "El ajuste de stock no es válido: el stock resultante sería negativo o menor a lo reservado",
+          "STOCK_ADJUSTMENT_INVALID",
           { cause: err },
         );
       }

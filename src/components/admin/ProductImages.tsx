@@ -9,6 +9,7 @@ import {
   uploadProductImageAction,
   type AdminProductImageActionState,
 } from "@/actions/admin-product-images";
+import type { AdminCatalogMessages } from "@/lib/i18n/messages/admin-catalog";
 import { publicImageUrl } from "@/lib/product-images";
 
 export interface ProductImageData {
@@ -22,9 +23,10 @@ export interface ProductImageData {
 interface ProductImagesProps {
   productId: string;
   images: ProductImageData[];
+  t: AdminCatalogMessages;
 }
 
-export function ProductImages({ productId, images }: ProductImagesProps) {
+export function ProductImages({ productId, images, t }: ProductImagesProps) {
   const formRef = useRef<HTMLFormElement>(null);
   const [isTransitionPending, startTransition] = useTransition();
   const [actionError, setActionError] = useState<string | null>(null);
@@ -52,11 +54,7 @@ export function ProductImages({ productId, images }: ProductImagesProps) {
   };
 
   const handleDelete = (imageId: string) => {
-    if (
-      !window.confirm(
-        "¿Estás seguro de que deseas eliminar esta foto? Esta acción no se puede deshacer.",
-      )
-    ) {
+    if (!window.confirm(t.productImages.deleteConfirm)) {
       return;
     }
     setActionError(null);
@@ -69,15 +67,14 @@ export function ProductImages({ productId, images }: ProductImagesProps) {
   };
 
   return (
-    <div className="space-y-6 rounded-lg border border-neutral-200 bg-white p-6 shadow-xs">
-      <div className="flex flex-col gap-1 border-b border-neutral-100 pb-4 sm:flex-row sm:items-center sm:justify-between">
+    <div className="space-y-6 rounded-lg border border-line bg-white p-6 shadow-xs">
+      <div className="flex flex-col gap-1 border-b border-line pb-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h2 className="text-base font-semibold text-neutral-900">
-            Fotos del producto
+          <h2 className="text-xs font-semibold uppercase tracking-wider text-ink">
+            {t.productImages.title}
           </h2>
-          <p className="text-xs text-neutral-600">
-            Subí imágenes para la galería. La primera foto (menor posición) se
-            mostrará en la tienda como portada.
+          <p className="mt-1 text-xs text-muted">
+            {t.productImages.description}
           </p>
         </div>
       </div>
@@ -91,11 +88,10 @@ export function ProductImages({ productId, images }: ProductImagesProps) {
         </div>
       )}
 
-      {/* Grilla de imágenes en orden */}
+      {/* Grilla de imágenes en orden (2 columnas en móvil) */}
       {images.length === 0 ? (
-        <div className="rounded-md border border-dashed border-neutral-300 p-8 text-center text-sm text-neutral-500">
-          Este producto aún no tiene fotos cargadas. Subí la primera foto con el
-          formulario a continuación.
+        <div className="rounded-md border border-dashed border-line p-8 text-center text-sm text-muted">
+          {t.productImages.empty}
         </div>
       ) : (
         <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
@@ -106,19 +102,19 @@ export function ProductImages({ productId, images }: ProductImagesProps) {
             return (
               <div
                 key={img.id}
-                className="flex flex-col overflow-hidden rounded-md border border-neutral-200 bg-white shadow-xs transition-shadow hover:shadow-sm"
+                className="flex flex-col overflow-hidden rounded-md border border-line bg-white shadow-xs transition-shadow hover:shadow-sm"
               >
-                <div className="relative aspect-square w-full bg-neutral-100 overflow-hidden">
+                <div className="relative aspect-square w-full bg-surface overflow-hidden">
                   <Image
                     src={publicImageUrl(img.storagePath)}
-                    alt={img.altText || `Foto ${index + 1}`}
+                    alt={img.altText || `${t.productImages.title} #${index + 1}`}
                     fill
                     sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 20vw"
                     className="object-cover"
                   />
                   {isFirst && (
-                    <span className="absolute top-2 left-2 rounded bg-neutral-900/90 px-2 py-0.5 text-[10px] font-semibold tracking-wider text-white uppercase shadow-xs">
-                      Portada
+                    <span className="absolute top-2 left-2 rounded bg-brand px-2 py-0.5 text-[10px] font-semibold tracking-wider text-white uppercase shadow-xs">
+                      {t.productImages.coverBadge}
                     </span>
                   )}
                   <span className="absolute bottom-2 right-2 rounded bg-black/60 px-1.5 py-0.5 text-[10px] font-mono text-white">
@@ -126,50 +122,53 @@ export function ProductImages({ productId, images }: ProductImagesProps) {
                   </span>
                 </div>
 
-                <div className="flex flex-1 flex-col justify-between border-t border-neutral-100 p-2.5">
+                <div className="flex flex-1 flex-col justify-between border-t border-line p-2.5">
                   <p
-                    className="truncate text-xs text-neutral-600"
-                    title={img.altText || "Sin texto alternativo"}
+                    className="truncate text-xs text-muted"
+                    title={img.altText || t.productImages.noAltText}
                   >
                     {img.altText ? (
                       img.altText
                     ) : (
-                      <span className="italic text-neutral-400">
-                        Sin alt text
+                      <span className="italic text-muted/60">
+                        {t.productImages.noAltText}
                       </span>
                     )}
                   </p>
 
-                  <div className="mt-2.5 flex items-center justify-between border-t border-neutral-100 pt-2 text-xs">
+                  <div className="mt-2.5 flex items-center justify-between border-t border-line pt-2 text-xs">
                     <div className="flex items-center gap-1">
                       <button
                         type="button"
-                        title="Subir posición"
+                        title={t.productImages.moveUpTitle}
+                        aria-label={t.productImages.moveUpTitle}
                         disabled={isFirst || isTransitionPending}
                         onClick={() => handleMove(img.id, "up")}
-                        className="rounded border border-neutral-300 bg-white px-2 py-1 text-xs font-semibold text-neutral-700 hover:bg-neutral-50 disabled:cursor-not-allowed disabled:opacity-30"
+                        className="inline-flex min-h-[36px] items-center justify-center rounded border border-line bg-white px-2 py-1 text-xs font-semibold text-ink hover:bg-surface disabled:cursor-not-allowed disabled:opacity-30"
                       >
-                        &uarr; Subir
+                        {t.productImages.moveUp}
                       </button>
                       <button
                         type="button"
-                        title="Bajar posición"
+                        title={t.productImages.moveDownTitle}
+                        aria-label={t.productImages.moveDownTitle}
                         disabled={isLast || isTransitionPending}
                         onClick={() => handleMove(img.id, "down")}
-                        className="rounded border border-neutral-300 bg-white px-2 py-1 text-xs font-semibold text-neutral-700 hover:bg-neutral-50 disabled:cursor-not-allowed disabled:opacity-30"
+                        className="inline-flex min-h-[36px] items-center justify-center rounded border border-line bg-white px-2 py-1 text-xs font-semibold text-ink hover:bg-surface disabled:cursor-not-allowed disabled:opacity-30"
                       >
-                        &darr; Bajar
+                        {t.productImages.moveDown}
                       </button>
                     </div>
 
                     <button
                       type="button"
-                      title="Eliminar foto"
+                      title={t.productImages.deleteTitle}
+                      aria-label={t.productImages.deleteTitle}
                       disabled={isTransitionPending}
                       onClick={() => handleDelete(img.id)}
-                      className="rounded border border-red-200 bg-red-50 px-2 py-1 text-xs font-semibold text-red-600 hover:bg-red-100 disabled:cursor-not-allowed disabled:opacity-30"
+                      className="inline-flex min-h-[36px] items-center justify-center rounded border border-red-200 bg-red-50 px-2 py-1 text-xs font-semibold text-red-700 hover:bg-red-100 disabled:cursor-not-allowed disabled:opacity-30"
                     >
-                      Eliminar
+                      {t.productImages.delete}
                     </button>
                   </div>
                 </div>
@@ -183,10 +182,10 @@ export function ProductImages({ productId, images }: ProductImagesProps) {
       <form
         ref={formRef}
         action={formAction}
-        className="space-y-4 rounded-md border border-neutral-200 bg-neutral-50 p-4"
+        className="space-y-4 rounded-md border border-line bg-surface/40 p-4"
       >
-        <h3 className="text-xs font-semibold uppercase tracking-wider text-neutral-700">
-          Agregar nueva foto
+        <h3 className="text-xs font-semibold uppercase tracking-wider text-ink">
+          {t.productImages.formTitle}
         </h3>
 
         {state?.error && (
@@ -204,9 +203,9 @@ export function ProductImages({ productId, images }: ProductImagesProps) {
           <div>
             <label
               htmlFor="image-file-input"
-              className="block text-xs font-medium uppercase tracking-wider text-neutral-700"
+              className="block text-xs font-medium uppercase tracking-wider text-muted"
             >
-              Archivo de imagen * (JPEG, PNG, WebP — máx. 5 MB)
+              {t.productImages.fileLabel}
             </label>
             <input
               id="image-file-input"
@@ -215,25 +214,25 @@ export function ProductImages({ productId, images }: ProductImagesProps) {
               accept="image/jpeg,image/png,image/webp"
               required
               disabled={isPending}
-              className="mt-1 block w-full rounded-md border border-neutral-300 bg-white px-3 py-1.5 text-xs text-neutral-900 shadow-xs file:mr-3 file:rounded file:border-0 file:bg-neutral-900 file:px-2.5 file:py-1 file:text-xs file:font-semibold file:text-white hover:file:bg-neutral-800 disabled:opacity-50"
+              className="mt-1 block min-h-[44px] w-full rounded-md border border-line bg-white px-3 py-2 text-xs text-ink shadow-xs file:mr-3 file:rounded file:border-0 file:bg-brand file:px-3 file:py-1.5 file:text-xs file:font-semibold file:text-white hover:file:bg-brand-hover disabled:opacity-50"
             />
           </div>
 
           <div>
             <label
               htmlFor="image-alt-input"
-              className="block text-xs font-medium uppercase tracking-wider text-neutral-700"
+              className="block text-xs font-medium uppercase tracking-wider text-muted"
             >
-              Texto alternativo (alt, opcional — máx. 160 caracteres)
+              {t.productImages.altLabel}
             </label>
             <input
               id="image-alt-input"
               name="alt_text"
               type="text"
               maxLength={160}
-              placeholder="Ej: Remera negra vista frontal"
+              placeholder={t.productImages.altPlaceholder}
               disabled={isPending}
-              className="mt-1 block w-full rounded-md border border-neutral-300 bg-white px-3 py-2 text-sm text-neutral-900 shadow-xs focus:border-neutral-900 focus:outline-hidden focus:ring-1 focus:ring-neutral-900 disabled:opacity-50"
+              className="mt-1 block min-h-[44px] w-full rounded-md border border-line bg-white px-3 py-2 text-sm text-ink shadow-xs focus:border-brand focus:outline-hidden focus:ring-1 focus:ring-brand disabled:opacity-50"
             />
           </div>
         </div>
@@ -242,9 +241,11 @@ export function ProductImages({ productId, images }: ProductImagesProps) {
           <button
             type="submit"
             disabled={isPending}
-            className="inline-flex items-center justify-center rounded-md bg-neutral-900 px-4 py-2 text-xs font-semibold text-white shadow-xs transition-colors hover:bg-neutral-800 disabled:opacity-50"
+            className="inline-flex min-h-[44px] items-center justify-center rounded-md bg-brand px-5 py-2.5 text-xs font-semibold text-white shadow-xs transition-colors hover:bg-brand-hover disabled:opacity-50"
           >
-            {isPending ? "Subiendo foto..." : "Subir foto"}
+            {isPending
+              ? t.productImages.submittingButton
+              : t.productImages.submitButton}
           </button>
         </div>
       </form>

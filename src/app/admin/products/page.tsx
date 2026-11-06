@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { desc, eq, sql } from "drizzle-orm";
 import { z } from "zod";
@@ -6,10 +7,20 @@ import { CreateProductForm } from "@/components/admin/ProductCatalogComponents";
 import { requireAdmin } from "@/lib/auth/admin";
 import { getDb } from "@/lib/db";
 import { inventory, products, variants } from "@/lib/db/schema";
+import { format } from "@/lib/i18n/format";
+import {
+  adminCatalogMessages,
+  type AdminCatalogMessages,
+} from "@/lib/i18n/messages/admin-catalog";
+import { getLocale } from "@/lib/i18n/server";
 
-export const metadata = {
-  title: "Catálogo de Productos | Admin",
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const locale = await getLocale();
+  const t = adminCatalogMessages[locale];
+  return {
+    title: t.meta.productsTitle,
+  };
+}
 
 export const dynamic = "force-dynamic";
 
@@ -19,36 +30,29 @@ const statusParamSchema = z
 
 type StatusFilter = z.infer<typeof statusParamSchema>;
 
-const FILTER_TABS: Array<{ label: string; value: StatusFilter }> = [
-  { label: "Todos", value: "all" },
-  { label: "Activos", value: "active" },
-  { label: "Borradores", value: "draft" },
-  { label: "Archivados", value: "archived" },
-];
-
-function renderStatusBadge(status: string) {
+function renderStatusBadge(status: string, t: AdminCatalogMessages) {
   switch (status) {
     case "active":
       return (
         <span className="inline-flex items-center rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-medium text-emerald-800 border border-emerald-300">
-          Activo
+          {t.statusBadge.active}
         </span>
       );
     case "draft":
       return (
-        <span className="inline-flex items-center rounded-full bg-neutral-100 px-2.5 py-0.5 text-xs font-medium text-neutral-800 border border-neutral-300">
-          Borrador
+        <span className="inline-flex items-center rounded-full bg-surface px-2.5 py-0.5 text-xs font-medium text-muted border border-line">
+          {t.statusBadge.draft}
         </span>
       );
     case "archived":
       return (
         <span className="inline-flex items-center rounded-full bg-amber-50 px-2.5 py-0.5 text-xs font-medium text-amber-800 border border-amber-300">
-          Archivado
+          {t.statusBadge.archived}
         </span>
       );
     default:
       return (
-        <span className="inline-flex items-center rounded-full bg-neutral-100 px-2.5 py-0.5 text-xs font-medium text-neutral-800 border border-neutral-300">
+        <span className="inline-flex items-center rounded-full bg-surface px-2.5 py-0.5 text-xs font-medium text-muted border border-line">
           {status}
         </span>
       );
@@ -61,10 +65,19 @@ export default async function AdminProductsPage({
   searchParams: Promise<{ [key: string]: string | string[] | undefined }>;
 }) {
   await requireAdmin();
+  const locale = await getLocale();
+  const t = adminCatalogMessages[locale];
 
   const resolvedParams = await searchParams;
   const rawStatus = typeof resolvedParams.status === "string" ? resolvedParams.status : undefined;
   const currentFilter = statusParamSchema.parse(rawStatus);
+
+  const filterTabs: Array<{ label: string; value: StatusFilter }> = [
+    { label: t.productsList.filters.all, value: "all" },
+    { label: t.productsList.filters.active, value: "active" },
+    { label: t.productsList.filters.draft, value: "draft" },
+    { label: t.productsList.filters.archived, value: "archived" },
+  ];
 
   const db = getDb();
 
@@ -88,39 +101,39 @@ export default async function AdminProductsPage({
   return (
     <div className="space-y-6">
       {/* Encabezado */}
-      <div className="flex flex-col gap-4 border-b border-neutral-200 pb-4 sm:flex-row sm:items-center sm:justify-between">
+      <div className="flex flex-col gap-4 border-b border-line pb-5 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <div className="flex items-center gap-2 text-xs text-neutral-500">
-            <Link href="/admin" className="hover:underline">
-              Admin
+          <div className="flex items-center gap-2 text-xs text-muted">
+            <Link href="/admin" className="hover:underline hover:text-ink">
+              {t.breadcrumbs.admin}
             </Link>
             <span>/</span>
-            <span>Productos</span>
+            <span>{t.breadcrumbs.products}</span>
           </div>
-          <h1 className="mt-1 text-2xl font-bold tracking-tight text-neutral-900">
-            Catálogo de Productos
+          <h1 className="mt-1 text-2xl font-bold tracking-tight text-ink">
+            {t.productsList.title}
           </h1>
-          <p className="mt-1 text-sm text-neutral-600">
-            Administrá los productos, variantes y disponibilidad de stock en la tienda.
+          <p className="mt-1 text-sm text-muted">
+            {t.productsList.description}
           </p>
         </div>
       </div>
 
       {/* Formulario de Nuevo Producto */}
-      <CreateProductForm />
+      <CreateProductForm t={t} />
 
       {/* Filtros por estado */}
-      <div className="flex flex-wrap gap-2 border-b border-neutral-200 pb-3">
-        {FILTER_TABS.map((tab) => {
+      <div className="flex flex-wrap gap-2 border-b border-line pb-3">
+        {filterTabs.map((tab) => {
           const isActive = currentFilter === tab.value;
           return (
             <Link
               key={tab.value}
               href={`/admin/products?status=${tab.value}`}
-              className={`rounded-md px-3 py-1.5 text-sm font-medium transition-colors ${
+              className={`rounded-md px-3.5 py-1.5 text-xs font-semibold transition-colors ${
                 isActive
-                  ? "bg-neutral-900 text-white"
-                  : "bg-neutral-100 text-neutral-700 hover:bg-neutral-200"
+                  ? "bg-brand text-white shadow-xs"
+                  : "border border-line bg-surface text-ink hover:bg-line"
               }`}
             >
               {tab.label}
@@ -131,64 +144,64 @@ export default async function AdminProductsPage({
 
       {/* Tabla de productos */}
       {productRows.length === 0 ? (
-        <div className="rounded-lg border border-neutral-200 bg-white p-8 text-center text-sm text-neutral-500">
-          No se encontraron productos con el filtro seleccionado ({currentFilter}).
+        <div className="rounded-lg border border-line bg-white p-8 text-center text-sm text-muted shadow-xs">
+          {format(t.productsList.table.empty, { filter: currentFilter })}
         </div>
       ) : (
-        <div className="overflow-x-auto rounded-lg border border-neutral-200 bg-white shadow-xs">
-          <table className="min-w-full divide-y divide-neutral-200 text-left text-sm">
-            <thead className="bg-neutral-50 text-xs font-semibold uppercase tracking-wider text-neutral-600">
+        <div className="overflow-x-auto rounded-lg border border-line bg-white shadow-xs">
+          <table className="min-w-full divide-y divide-line text-left text-sm">
+            <thead className="bg-surface/50 text-xs font-semibold uppercase tracking-wider text-muted">
               <tr>
                 <th scope="col" className="px-4 py-3">
-                  Título
+                  {t.productsList.table.title}
                 </th>
                 <th scope="col" className="px-4 py-3">
-                  Slug
+                  {t.productsList.table.slug}
                 </th>
                 <th scope="col" className="px-4 py-3">
-                  Estado
+                  {t.productsList.table.status}
                 </th>
                 <th scope="col" className="px-4 py-3 text-center">
-                  Variantes
+                  {t.productsList.table.variants}
                 </th>
                 <th scope="col" className="px-4 py-3 text-center">
-                  Stock disponible
+                  {t.productsList.table.availableStock}
                 </th>
                 <th scope="col" className="px-4 py-3 text-right">
-                  Acción
+                  {t.productsList.table.action}
                 </th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-neutral-200 bg-white">
+            <tbody className="divide-y divide-line bg-white">
               {productRows.map((product) => {
                 return (
-                  <tr key={product.id} className="hover:bg-neutral-50">
+                  <tr key={product.id} className="hover:bg-surface/40 transition-colors">
                     <td className="px-4 py-3">
                       <Link
                         href={`/admin/products/${product.id}`}
-                        className="font-medium text-neutral-900 underline hover:text-neutral-600"
+                        className="font-medium text-ink underline hover:text-brand"
                       >
                         {product.title}
                       </Link>
                     </td>
-                    <td className="whitespace-nowrap px-4 py-3 font-mono text-xs text-neutral-600">
+                    <td className="whitespace-nowrap px-4 py-3 font-mono text-xs text-muted">
                       {product.slug}
                     </td>
                     <td className="whitespace-nowrap px-4 py-3">
-                      {renderStatusBadge(product.status)}
+                      {renderStatusBadge(product.status, t)}
                     </td>
-                    <td className="whitespace-nowrap px-4 py-3 text-center text-neutral-700">
+                    <td className="whitespace-nowrap px-4 py-3 text-center text-ink">
                       {Number(product.variantCount)}
                     </td>
-                    <td className="whitespace-nowrap px-4 py-3 text-center font-mono font-medium text-neutral-900">
+                    <td className="whitespace-nowrap px-4 py-3 text-center font-mono font-medium text-ink">
                       {Number(product.totalAvailableStock)}
                     </td>
                     <td className="whitespace-nowrap px-4 py-3 text-right text-xs">
                       <Link
                         href={`/admin/products/${product.id}`}
-                        className="font-medium text-neutral-900 underline hover:text-neutral-600"
+                        className="font-medium text-brand hover:underline"
                       >
-                        Editar &rarr;
+                        {t.productsList.table.edit}
                       </Link>
                     </td>
                   </tr>

@@ -6,32 +6,14 @@ import { z } from "zod";
 import { AdminOrderError, cancelOrder, confirmBankTransfer } from "@/lib/admin-orders";
 import { requireAdmin } from "@/lib/auth/admin";
 import { getDb } from "@/lib/db";
+import { adminOrdersMessages } from "@/lib/i18n/messages/admin-orders";
+import { getLocale } from "@/lib/i18n/server";
 
 export type AdminOrderActionState = {
   error?: string | null;
   success?: boolean;
   status?: string;
 } | null;
-
-const confirmPaymentSchema = z.object({
-  orderId: z.string().uuid("ID de pedido inválido"),
-  transferReference: z
-    .string()
-    .trim()
-    .max(100, "La referencia no puede superar 100 caracteres")
-    .optional()
-    .transform((val) => val || undefined),
-});
-
-const cancelOrderSchema = z.object({
-  orderId: z.string().uuid("ID de pedido inválido"),
-  reason: z
-    .string()
-    .trim()
-    .max(300, "El motivo no puede superar 300 caracteres")
-    .optional()
-    .transform((val) => val || undefined),
-});
 
 /**
  * Server action para confirmar el pago por transferencia bancaria de un pedido.
@@ -43,6 +25,18 @@ export async function confirmPaymentAction(
   formData: FormData,
 ): Promise<AdminOrderActionState> {
   const user = await requireAdmin();
+  const locale = await getLocale();
+  const t = adminOrdersMessages[locale];
+
+  const confirmPaymentSchema = z.object({
+    orderId: z.string().uuid(t.actionErrors.invalidOrderId),
+    transferReference: z
+      .string()
+      .trim()
+      .max(100, t.actionErrors.refTooLong)
+      .optional()
+      .transform((val) => val || undefined),
+  });
 
   const rawOrderId = formData.get("orderId") ?? formData.get("order_id");
   const rawRef = formData.get("transferReference") ?? formData.get("transfer_reference");
@@ -54,7 +48,7 @@ export async function confirmPaymentAction(
 
   if (!parsed.success) {
     return {
-      error: parsed.error.issues[0]?.message ?? "Datos inválidos",
+      error: parsed.error.issues[0]?.message ?? t.actionErrors.invalidData,
     };
   }
 
@@ -75,11 +69,11 @@ export async function confirmPaymentAction(
     };
   } catch (err: unknown) {
     if (err instanceof AdminOrderError) {
-      return { error: err.message };
+      return { error: t.actionErrors[err.code] ?? err.message };
     }
     console.error(err);
     return {
-      error: "No se pudo confirmar el pago. Intenta de nuevo.",
+      error: t.actionErrors.confirmFailed,
     };
   }
 }
@@ -94,6 +88,18 @@ export async function cancelOrderAction(
   formData: FormData,
 ): Promise<AdminOrderActionState> {
   const user = await requireAdmin();
+  const locale = await getLocale();
+  const t = adminOrdersMessages[locale];
+
+  const cancelOrderSchema = z.object({
+    orderId: z.string().uuid(t.actionErrors.invalidOrderId),
+    reason: z
+      .string()
+      .trim()
+      .max(300, t.actionErrors.reasonTooLong)
+      .optional()
+      .transform((val) => val || undefined),
+  });
 
   const rawOrderId = formData.get("orderId") ?? formData.get("order_id");
   const rawReason = formData.get("reason");
@@ -105,7 +111,7 @@ export async function cancelOrderAction(
 
   if (!parsed.success) {
     return {
-      error: parsed.error.issues[0]?.message ?? "Datos inválidos",
+      error: parsed.error.issues[0]?.message ?? t.actionErrors.invalidData,
     };
   }
 
@@ -126,11 +132,11 @@ export async function cancelOrderAction(
     };
   } catch (err: unknown) {
     if (err instanceof AdminOrderError) {
-      return { error: err.message };
+      return { error: t.actionErrors[err.code] ?? err.message };
     }
     console.error(err);
     return {
-      error: "No se pudo cancelar el pedido. Intenta de nuevo.",
+      error: t.actionErrors.cancelFailed,
     };
   }
 }

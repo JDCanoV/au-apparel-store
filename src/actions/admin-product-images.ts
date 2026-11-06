@@ -7,7 +7,15 @@ import { z } from "zod";
 import { requireAdmin } from "@/lib/auth/admin";
 import { getDb } from "@/lib/db";
 import { productImages } from "@/lib/db/schema";
-import { buildImagePath, validateImageFile } from "@/lib/product-images";
+import {
+  adminCatalogMessages,
+  type AdminCatalogMessages,
+} from "@/lib/i18n/messages/admin-catalog";
+import { getLocale } from "@/lib/i18n/server";
+import {
+  buildImagePath,
+  validateImageFile,
+} from "@/lib/product-images";
 import { getSupabaseAdmin } from "@/lib/supabase/admin";
 
 export type AdminProductImageActionState = {
@@ -15,38 +23,16 @@ export type AdminProductImageActionState = {
   success?: boolean;
 } | null;
 
-const uploadProductImageSchema = z.object({
-  productId: z.string().uuid("ID de producto inválido"),
-  alt_text: z
-    .string()
-    .trim()
-    .max(160, "El texto alternativo no puede superar 160 caracteres")
-    .optional()
-    .or(z.literal(""))
-    .transform((val) => val || undefined),
-});
-
-const deleteProductImageSchema = z.object({
-  imageId: z.string().uuid("ID de imagen inválido"),
-});
-
-const moveProductImageSchema = z.object({
-  imageId: z.string().uuid("ID de imagen inválido"),
-  direction: z.enum(["up", "down"], {
-    message: "Dirección inválida (debe ser up o down)",
-  }),
-});
-
 /**
  * Valida los primeros bytes del archivo para asegurar que sea realmente una imagen JPEG, PNG o WebP
  * y no un archivo de texto o binario renombrado.
  */
-async function validateImageContent(file: File): Promise<string | null> {
+async function validateImageContent(file: File): Promise<boolean> {
   const buffer = await file.slice(0, 16).arrayBuffer();
   const bytes = new Uint8Array(buffer);
 
   if (bytes.length < 4) {
-    return "El archivo no contiene datos de imagen válidos.";
+    return false;
   }
 
   // PNG: 89 50 4E 47 0D 0A 1A 0A
@@ -80,11 +66,7 @@ async function validateImageContent(file: File): Promise<string | null> {
     bytes[10] === 0x42 &&
     bytes[11] === 0x50;
 
-  if (!isPng && !isJpeg && !isWebp) {
-    return "El contenido del archivo no coincide con una imagen válida (JPEG, PNG o WebP).";
-  }
-
-  return null;
+  return isPng || isJpeg || isWebp;
 }
 
 /**
@@ -95,34 +77,49 @@ export async function uploadProductImageAction(
   formData: FormData,
 ): Promise<AdminProductImageActionState> {
   await requireAdmin();
+  const locale = await getLocale();
+  const t = adminCatalogMessages[locale];
+
+  const uploadProductImageSchema = z.object({
+    productId: z.string().uuid(t.actions.invalidProductId),
+    alt_text: z
+      .string()
+      .trim()
+      .max(160, t.actions.altTextTooLong)
+      .optional()
+      .or(z.literal(""))
+      .transform((val) => val || undefined),
+  });
 
   const rawEntries = Object.fromEntries(formData.entries());
   const parsed = uploadProductImageSchema.safeParse(rawEntries);
 
   if (!parsed.success) {
     return {
-      error: parsed.error.issues[0]?.message ?? "Datos inválidos",
+      error: parsed.error.issues[0]?.message ?? t.actions.invalidData,
     };
   }
 
   const rawFile = formData.get("file");
   if (!rawFile || !(rawFile instanceof File) || rawFile.size === 0) {
     return {
-      error: "Debes seleccionar un archivo de imagen.",
+      error: t.actions.selectImageFile,
     };
   }
 
-  const mimeError = validateImageFile({
+  const fileErrorCode = validateImageFile({
     type: rawFile.type,
     size: rawFile.size,
   });
-  if (mimeError) {
-    return { error: mimeError };
+  if (fileErrorCode) {
+    if (fileErrorCode === "EMPTY_FILE") return { error: t.actions.imageEmpty };
+    if (fileErrorCode === "UNSUPPORTED_TYPE") return { error: t.actions.imageUnsupportedType };
+    if (fileErrorCode === "SIZE_EXCEEDED") return { error: t.actions.imageSizeExceeded };
   }
 
-  const contentError = await validateImageContent(rawFile);
-  if (contentError) {
-    return { error: contentError };
+  const isContentValid = await validateImageContent(rawFile);
+  if (!isContentValid) {
+    return { error: t.actions.imageContentInvalid };
   }
 
   const storagePath = buildImagePath(parsed.data.productId, rawFile.type);
@@ -138,7 +135,7 @@ export async function uploadProductImageAction(
   if (uploadError) {
     console.error("Storage upload error:", uploadError);
     return {
-      error: "No se pudo subir la imagen al almacenamiento. Intenta de nuevo.",
+      error: t.actions.uploadStorageError,
     };
   }
 
@@ -168,7 +165,7 @@ export async function uploadProductImageAction(
     );
     await supabaseAdmin.storage.from("product-images").remove([storagePath]);
     return {
-      error: "No se pudo guardar la imagen en la base de datos.",
+      error: t.actions.dbInsertError,
     };
   }
 
@@ -185,13 +182,19 @@ export async function deleteProductImageAction(
   input: string | FormData,
 ): Promise<AdminProductImageActionState> {
   await requireAdmin();
+  const locale = await getLocale();
+  const t = adminCatalogMessages[locale];
+
+  const deleteProductImageSchema = z.object({
+    imageId: z.string().uuid(t.actions.invalidImageId),
+  });
 
   const rawId = typeof input === "string" ? input : input.get("imageId");
   const parsed = deleteProductImageSchema.safeParse({ imageId: rawId });
 
   if (!parsed.success) {
     return {
-      error: parsed.error.issues[0]?.message ?? "ID de imagen inválido",
+      error: parsed.error.issues[0]?.message ?? t.actions.invalidImageId,
     };
   }
 
@@ -205,7 +208,7 @@ export async function deleteProductImageAction(
       .limit(1);
 
     if (!image) {
-      return { error: "Imagen no encontrada." };
+      return { error: t.actions.imageNotFound };
     }
 
     // Borrar de la base de datos
@@ -230,7 +233,7 @@ export async function deleteProductImageAction(
   } catch (err: unknown) {
     console.error("Error al eliminar imagen de producto:", err);
     return {
-      error: "No se pudo eliminar la imagen. Intenta de nuevo.",
+      error: t.actions.deleteImageGenericError,
     };
   }
 }
@@ -243,6 +246,15 @@ export async function moveProductImageAction(
   directionParam?: "up" | "down",
 ): Promise<AdminProductImageActionState> {
   await requireAdmin();
+  const locale = await getLocale();
+  const t = adminCatalogMessages[locale];
+
+  const moveProductImageSchema = z.object({
+    imageId: z.string().uuid(t.actions.invalidImageId),
+    direction: z.enum(["up", "down"], {
+      message: t.actions.invalidDirection,
+    }),
+  });
 
   const raw =
     typeof imageIdOrFormData === "string"
@@ -258,7 +270,7 @@ export async function moveProductImageAction(
     return {
       error:
         parsed.error.issues[0]?.message ??
-        "Parámetros de reordenamiento inválidos",
+        t.actions.invalidData,
     };
   }
 
@@ -272,7 +284,7 @@ export async function moveProductImageAction(
       .limit(1);
 
     if (!currentImage) {
-      return { error: "Imagen no encontrada." };
+      return { error: t.actions.imageNotFound };
     }
 
     const allImages = await db
@@ -285,7 +297,7 @@ export async function moveProductImageAction(
       (img) => img.id === currentImage.id,
     );
     if (currentIndex === -1) {
-      return { error: "Imagen no encontrada en el catálogo." };
+      return { error: t.actions.imageNotFound };
     }
 
     const targetIndex =
@@ -318,7 +330,7 @@ export async function moveProductImageAction(
   } catch (err: unknown) {
     console.error("Error al reordenar imagen de producto:", err);
     return {
-      error: "No se pudo reordenar la imagen. Intenta de nuevo.",
+      error: t.actions.reorderImageGenericError,
     };
   }
 }
