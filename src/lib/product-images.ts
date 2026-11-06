@@ -15,24 +15,46 @@ export interface ImageFileInput {
   size: number;
 }
 
+export type ImageFileErrorCode =
+  | "EMPTY_FILE"
+  | "UNSUPPORTED_TYPE"
+  | "SIZE_EXCEEDED";
+
+/**
+ * Valida el tipo MIME y el tamaño de un archivo de imagen devolviendo un código de error o null.
+ */
+export function validateImageFileCode(file: ImageFileInput): ImageFileErrorCode | null {
+  if (file.size <= 0) {
+    return "EMPTY_FILE";
+  }
+
+  if (!ALLOWED_IMAGE_TYPES.includes(file.type as AllowedImageMimeType)) {
+    return "UNSUPPORTED_TYPE";
+  }
+
+  if (file.size > MAX_IMAGE_SIZE_BYTES) {
+    return "SIZE_EXCEEDED";
+  }
+
+  return null;
+}
+
 /**
  * Valida el tipo MIME y el tamaño de un archivo de imagen.
  * Devuelve un mensaje de error en español o null si es válido.
  */
 export function validateImageFile(file: ImageFileInput): string | null {
-  if (file.size <= 0) {
-    return "El archivo de imagen no puede estar vacío.";
-  }
+  const code = validateImageFileCode(file);
+  if (!code) return null;
 
-  if (!ALLOWED_IMAGE_TYPES.includes(file.type as AllowedImageMimeType)) {
-    return "Formato no compatible. Solo se permiten imágenes JPEG, PNG o WebP.";
+  switch (code) {
+    case "EMPTY_FILE":
+      return "El archivo de imagen no puede estar vacío.";
+    case "UNSUPPORTED_TYPE":
+      return "Formato no compatible. Solo se permiten imágenes JPEG, PNG o WebP.";
+    case "SIZE_EXCEEDED":
+      return "La imagen supera el tamaño máximo permitido de 5 MB.";
   }
-
-  if (file.size > MAX_IMAGE_SIZE_BYTES) {
-    return "La imagen supera el tamaño máximo permitido de 5 MB.";
-  }
-
-  return null;
 }
 
 /**

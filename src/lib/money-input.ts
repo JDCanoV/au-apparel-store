@@ -1,3 +1,18 @@
+export type MoneyInputErrorCode =
+  | "EMPTY"
+  | "INVALID_FORMAT"
+  | "TOO_LARGE";
+
+export class MoneyInputError extends Error {
+  readonly code: MoneyInputErrorCode;
+
+  constructor(message: string, code: MoneyInputErrorCode) {
+    super(message);
+    this.name = "MoneyInputError";
+    this.code = code;
+  }
+}
+
 /**
  * Parsea un monto en dólares (AUD) representado como string a centavos enteros (integer).
  * Sin usar floats para evitar problemas de precisión de punto flotante.
@@ -15,12 +30,15 @@
 export function parseAudToCents(input: string): number {
   const trimmed = input.trim();
   if (!trimmed) {
-    throw new Error("El monto no puede estar vacío");
+    throw new MoneyInputError("El monto no puede estar vacío", "EMPTY");
   }
 
   // Rechazar negativos, caracteres no numéricos y más de 2 decimales
   if (!/^\d+(\.\d{1,2})?$/.test(trimmed)) {
-    throw new Error("Monto inválido: debe ser un número no negativo con hasta 2 decimales");
+    throw new MoneyInputError(
+      "Monto inválido: debe ser un número no negativo con hasta 2 decimales",
+      "INVALID_FORMAT",
+    );
   }
 
   const parts = trimmed.split(".");
@@ -34,7 +52,7 @@ export function parseAudToCents(input: string): number {
   }
 
   if (cents > Number.MAX_SAFE_INTEGER) {
-    throw new Error("El monto es demasiado grande");
+    throw new MoneyInputError("El monto es demasiado grande", "TOO_LARGE");
   }
 
   return cents;
