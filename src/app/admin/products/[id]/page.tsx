@@ -5,16 +5,14 @@ import { eq } from "drizzle-orm";
 import { z } from "zod";
 
 import {
-  NewVariantForm,
-  ProductStatusActions,
+  ProductAdvancedOptions,
+  ProductDataAndCategoriesForm,
+  ProductSizesSection,
   ProductStatusBadge,
-  UpdateProductForm,
-  VariantCard,
-  VariantRow,
+  ProductVisibilityControl,
   type VariantItemData,
 } from "@/components/admin/ProductCatalogComponents";
 import { ProductImages } from "@/components/admin/ProductImages";
-import { ProductCategoriesForm } from "@/components/admin/CategoryComponents";
 import { listCategories } from "@/lib/admin-categories";
 import { requireAdmin } from "@/lib/auth/admin";
 import { getDb } from "@/lib/db";
@@ -22,7 +20,6 @@ import { inventory, productCategories, productImages, products, variants } from 
 import {
   adminCatalogMessages,
 } from "@/lib/i18n/messages/admin-catalog";
-import { adminCategoriesMessages } from "@/lib/i18n/messages/admin-categories";
 import { getLocale } from "@/lib/i18n/server";
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -93,7 +90,6 @@ export default async function AdminProductDetailPage({
     .where(eq(productImages.product_id, product.id))
     .orderBy(productImages.position, productImages.created_at);
 
-  const catMessages = adminCategoriesMessages[locale];
   const allCategories = await listCategories(db);
   const assignedRows = await db
     .select({ categoryId: productCategories.category_id })
@@ -147,102 +143,38 @@ export default async function AdminProductDetailPage({
         </div>
       </div>
 
-      {/* Información básica */}
-      <UpdateProductForm product={product} t={t} />
-
-      {/* Estado del producto */}
-      <ProductStatusActions productId={product.id} status={product.status} t={t} />
-
-      {/* Categorías */}
-      <ProductCategoriesForm
+      {/* (a) Control de visibilidad */}
+      <ProductVisibilityControl
         productId={product.id}
-        categories={allCategories}
-        assignedCategoryIds={assignedCategoryIds}
-        t={catMessages}
+        status={product.status}
+        t={t}
       />
 
-      {/* Fotos del producto */}
+      {/* (b) Fotos */}
       <ProductImages productId={product.id} images={imageRows} t={t} />
 
-      {/* Variantes e inventario */}
-      <div className="space-y-4">
-        <div>
-          <h2 className="text-xs font-semibold uppercase tracking-wider text-ink">
-            {t.productDetail.variantsSection.title}
-          </h2>
-          <p className="mt-1 text-xs text-muted">
-            {t.productDetail.variantsSection.description}
-          </p>
-        </div>
+      {/* (c) Datos y categorías */}
+      <ProductDataAndCategoriesForm
+        product={product}
+        categories={allCategories}
+        assignedCategoryIds={assignedCategoryIds}
+        t={t}
+      />
 
-        {/* Variantes: tarjetas en móvil (< md) y tabla en escritorio (>= md) */}
-        {variantRows.length === 0 ? (
-          <div className="rounded-lg border border-line bg-white p-6 text-center text-sm text-muted shadow-xs">
-            {t.productDetail.variantsSection.empty}
-          </div>
-        ) : (
-          <>
-            {/* Lista de tarjetas para móvil (< md) */}
-            <div className="space-y-3 md:hidden">
-              {variantRows.map((v) => (
-                <VariantCard
-                  key={v.id}
-                  productId={product.id}
-                  variant={v}
-                  t={t}
-                />
-              ))}
-            </div>
+      {/* (d) Tallas, precio y stock */}
+      <ProductSizesSection
+        productId={product.id}
+        variants={variantRows}
+        t={t}
+      />
 
-            {/* Tabla para pantallas medianas y grandes (>= md) */}
-            <div className="hidden md:block overflow-x-auto rounded-lg border border-line bg-white shadow-xs">
-              <table className="min-w-full divide-y divide-line text-left text-sm">
-                <thead className="bg-surface/50 text-xs font-semibold uppercase tracking-wider text-muted">
-                  <tr>
-                    <th scope="col" className="px-4 py-3">
-                      {t.productDetail.variantsSection.table.sku}
-                    </th>
-                    <th scope="col" className="px-4 py-3">
-                      {t.productDetail.variantsSection.table.title}
-                    </th>
-                    <th scope="col" className="px-4 py-3">
-                      {t.productDetail.variantsSection.table.priceAud}
-                    </th>
-                    <th scope="col" className="px-4 py-3">
-                      {t.productDetail.variantsSection.table.compareAtPrice}
-                    </th>
-                    <th scope="col" className="px-4 py-3">
-                      {t.productDetail.variantsSection.table.physical}
-                    </th>
-                    <th scope="col" className="px-4 py-3">
-                      {t.productDetail.variantsSection.table.reserved}
-                    </th>
-                    <th scope="col" className="px-4 py-3">
-                      {t.productDetail.variantsSection.table.available}
-                    </th>
-                    <th scope="col" className="px-4 py-3 text-right">
-                      {t.productDetail.variantsSection.table.actions}
-                    </th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-line bg-white">
-                  {variantRows.map((v) => (
-                    <VariantRow
-                      key={v.id}
-                      productId={product.id}
-                      variant={v}
-                      t={t}
-                    />
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </>
-        )}
-
-        {/* Formulario para agregar variante */}
-        <NewVariantForm productId={product.id} t={t} />
-      </div>
+      {/* (e) Opciones avanzadas */}
+      <ProductAdvancedOptions
+        productId={product.id}
+        slug={product.slug}
+        status={product.status}
+        t={t}
+      />
     </div>
   );
 }
