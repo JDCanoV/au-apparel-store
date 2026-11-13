@@ -30,18 +30,6 @@ export default async function AdminNewProductPage() {
     <div className="max-w-4xl space-y-6">
       {/* Encabezado */}
       <div className="border-b border-line pb-5">
-        <div className="flex items-center gap-2 text-xs text-muted mb-2">
-          <Link href="/admin" className="hover:underline hover:text-ink">
-            {t.breadcrumbs.admin}
-          </Link>
-          <span>/</span>
-          <Link href="/admin/products" className="hover:underline hover:text-ink">
-            {t.breadcrumbs.products}
-          </Link>
-          <span>/</span>
-          <span>{t.breadcrumbs.new}</span>
-        </div>
-
         <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <h1 className="text-2xl font-bold tracking-tight text-ink">

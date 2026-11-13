@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useRef, useState } from "react";
+import { startTransition, useActionState, useRef, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
 
@@ -94,7 +94,16 @@ export function NewProductForm({ t, locale, categories }: NewProductFormProps) {
   );
 
   return (
-    <form action={formAction} className="space-y-8">
+    <form
+      onSubmit={(event) => {
+        event.preventDefault();
+        const formData = new FormData(event.currentTarget);
+        startTransition(() => {
+          formAction(formData);
+        });
+      }}
+      className="space-y-8"
+    >
       {/* Alerta de error general */}
       {state?.error && (
         <div
@@ -253,6 +262,13 @@ export function NewProductForm({ t, locale, categories }: NewProductFormProps) {
         </div>
 
         <div className="space-y-3">
+          {/* Encabezado visible de columnas */}
+          <div className="flex items-center gap-3 px-2 sm:px-3 text-xs font-semibold uppercase tracking-wider text-muted">
+            <span className="flex-1">{t.sizes.sizeHeader}</span>
+            <span className="w-28 sm:w-36 text-center">{t.sizes.quantityHeader}</span>
+            <span className="w-[44px] shrink-0" aria-hidden="true" />
+          </div>
+
           {sizes.map((item, index) => (
             <div
               key={item.id}
