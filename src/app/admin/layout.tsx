@@ -1,6 +1,6 @@
 import { AdminNav } from "@/components/admin/AdminNav";
 import { getPendingOrdersCount } from "@/lib/admin-orders";
-import { getAdminUser } from "@/lib/auth";
+import { getAdminUser } from "@/lib/auth/admin";
 import { getDb } from "@/lib/db";
 import { adminNavMessages } from "@/lib/i18n/messages/admin-nav";
 import { getLocale } from "@/lib/i18n/server";

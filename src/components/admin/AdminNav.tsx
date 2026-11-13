@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 
 import { logout } from "@/actions/admin-auth";
 import { LanguageSwitcher } from "@/components/LanguageSwitcher";
+import { ScrollActiveIntoView } from "@/components/ScrollActiveIntoView";
 import { isAdminRouteActive } from "@/lib/admin-nav";
 import type { Locale } from "@/lib/i18n/config";
 import { format } from "@/lib/i18n/format";
@@ -49,7 +50,7 @@ export function AdminNav({
             href="/admin"
             className="flex items-center gap-1.5 rounded-sm py-1 text-ink transition-opacity hover:opacity-90 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand"
           >
-            <span className="font-logo text-[22px] leading-none text-brand sm:text-[24px]">
+            <span className="font-logo whitespace-nowrap text-[20px] leading-none text-brand sm:text-[24px]">
               AU Apparel
             </span>
             <span className="text-sm text-muted">·</span>
@@ -128,7 +129,7 @@ export function AdminNav({
             <form action={logout} className="inline-flex items-center">
               <button
                 type="submit"
-                className="inline-flex min-h-[44px] cursor-pointer items-center justify-center rounded-md border border-brand bg-white px-3 py-1.5 text-xs font-semibold text-brand shadow-xs transition-colors hover:bg-brand/5 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand"
+                className="inline-flex min-h-[44px] cursor-pointer items-center justify-center whitespace-nowrap rounded-md border border-brand bg-white px-3 py-1.5 text-xs font-semibold text-brand shadow-xs transition-colors hover:bg-brand/5 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand"
               >
                 {t.nav.logout}
               </button>
@@ -143,6 +144,7 @@ export function AdminNav({
           aria-label={t.aria.adminNav}
           className="flex md:hidden items-center gap-2 overflow-x-auto border-t border-line px-4 py-2 snap-x snap-proximity scroll-px-4 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
         >
+          <ScrollActiveIntoView activeKey={pathname} />
           {navItems.map((item) => {
             const isActive = isAdminRouteActive(pathname, item.href);
             return (

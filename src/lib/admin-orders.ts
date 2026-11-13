@@ -234,8 +234,9 @@ export async function getPendingOrdersCount(db: AdminOrdersDb): Promise<number> 
       .from(orders)
       .where(eq(orders.payment_status, "pending"));
     return Number(result?.count ?? 0);
-  } catch {
+  } catch (error) {
+    // El contador del menu no debe tumbar todo el admin.
+    console.error("Error al contar pedidos pendientes:", error);
     return 0;
   }
 }
-

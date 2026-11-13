@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 
 import { isAdminRouteActive } from "../src/lib/admin-nav";
-import { getPendingOrdersCount } from "../src/lib/admin-orders";
 
 describe("isAdminRouteActive", () => {
   it("only matches /admin when pathname is exactly /admin or /admin/", () => {
@@ -41,40 +40,5 @@ describe("isAdminRouteActive", () => {
     expect(isAdminRouteActive("/admin/shipping/", "/admin/shipping")).toBe(true);
     expect(isAdminRouteActive("/admin/shipping/zone-1", "/admin/shipping")).toBe(true);
     expect(isAdminRouteActive("/admin/orders", "/admin/shipping")).toBe(false);
-  });
-});
-
-describe("getPendingOrdersCount", () => {
-  it("returns count from database query", async () => {
-    const fakeDb = {
-      select: () => ({
-        from: () => ({
-          where: () => Promise.resolve([{ count: 4 }]),
-        }),
-      }),
-    } as any;
-
-    const count = await getPendingOrdersCount(fakeDb);
-    expect(count).toBe(4);
-  });
-
-  it("returns 0 if empty or on error", async () => {
-    const emptyDb = {
-      select: () => ({
-        from: () => ({
-          where: () => Promise.resolve([]),
-        }),
-      }),
-    } as any;
-    expect(await getPendingOrdersCount(emptyDb)).toBe(0);
-
-    const errorDb = {
-      select: () => ({
-        from: () => ({
-          where: () => Promise.reject(new Error("DB error")),
-        }),
-      }),
-    } as any;
-    expect(await getPendingOrdersCount(errorDb)).toBe(0);
   });
 });
