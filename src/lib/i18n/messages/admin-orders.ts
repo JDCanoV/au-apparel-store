@@ -14,28 +14,6 @@ const en = {
       unauthorized: "Unauthorized access",
     },
   },
-  dashboard: {
-    sectionTitle: "ADMIN DASHBOARD",
-    greeting: "Signed in as {email}",
-    logout: "Sign out",
-    cards: {
-      orders: {
-        title: "Orders",
-        description: "Manage customer orders, verify bank transfers, and track statuses.",
-        action: "View orders →",
-      },
-      products: {
-        title: "Products",
-        description: "Manage catalog products, variants, pricing, and inventory.",
-        action: "View products →",
-      },
-      shipping: {
-        title: "Shipping",
-        description: "Configure delivery zones, shipping rates, and methods.",
-        action: "View shipping →",
-      },
-    },
-  },
   orders: {
     breadcrumbAdmin: "Admin",
     breadcrumbOrders: "Orders",
@@ -183,28 +161,6 @@ const es: typeof en = {
       invalidData: "Datos inválidos",
       invalidCredentials: "Credenciales inválidas",
       unauthorized: "Acceso no autorizado",
-    },
-  },
-  dashboard: {
-    sectionTitle: "PANEL DE ADMINISTRACIÓN",
-    greeting: "Hola, {email}",
-    logout: "Cerrar sesión",
-    cards: {
-      orders: {
-        title: "Pedidos",
-        description: "Listado de pedidos, confirmación de transferencias y seguimiento de estados.",
-        action: "Ver pedidos →",
-      },
-      products: {
-        title: "Productos",
-        description: "Gestión de catálogo, variantes de ropa, precios e inventario.",
-        action: "Ver productos →",
-      },
-      shipping: {
-        title: "Envíos",
-        description: "Configuración de zonas de entrega, tarifas y métodos de envío.",
-        action: "Ver envíos →",
-      },
     },
   },
   orders: {
