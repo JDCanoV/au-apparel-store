@@ -1,4 +1,5 @@
 const en = {
+  back: "Back",
   breadcrumb: {
     shop: "Shop",
   },
@@ -35,6 +36,7 @@ const en = {
 };
 
 const es: typeof en = {
+  back: "Volver",
   breadcrumb: {
     shop: "Tienda",
   },

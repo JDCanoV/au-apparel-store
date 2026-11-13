@@ -35,6 +35,7 @@ export async function ProductCard({ product, rates, t }: ProductCardProps) {
 
   const initial = (product.title.trim()[0] ?? "A").toUpperCase();
   const hasImage = Boolean(product.primaryImage?.storagePath?.trim());
+  const onSale = Boolean(compareAtPrice && compareAtPrice > minPrice);
 
   return (
     <article className="group flex flex-col text-center">
@@ -82,10 +83,12 @@ export async function ProductCard({ product, rates, t }: ProductCardProps) {
             {product.title}
           </h2>
           <div className="flex items-center justify-center gap-1.5 text-xs text-muted">
-            <span>{priceLabel}</span>
-            {compareAtPrice && compareAtPrice > minPrice && (
-              <span className="text-neutral-400 line-through">
-                {formatAud(compareAtPrice)}
+            <span className={onSale ? "text-[13px] font-semibold text-ink" : undefined}>
+              {priceLabel}
+            </span>
+            {onSale && (
+              <span className="text-[11px] text-muted/60 line-through">
+                {formatAud(compareAtPrice!)}
               </span>
             )}
           </div>
