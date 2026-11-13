@@ -144,7 +144,7 @@ export function ProductImages({ productId, images, t }: ProductImagesProps) {
                         aria-label={t.productImages.moveUpTitle}
                         disabled={isFirst || isTransitionPending}
                         onClick={() => handleMove(img.id, "up")}
-                        className="inline-flex min-h-[36px] items-center justify-center rounded border border-line bg-white px-2 py-1 text-xs font-semibold text-ink hover:bg-surface disabled:cursor-not-allowed disabled:opacity-30"
+                        className="inline-flex min-h-[36px] items-center justify-center rounded border border-line bg-white px-2 py-1 text-xs font-semibold text-ink hover:bg-surface disabled:cursor-not-allowed disabled:opacity-30 cursor-pointer"
                       >
                         {t.productImages.moveUp}
                       </button>
@@ -154,7 +154,7 @@ export function ProductImages({ productId, images, t }: ProductImagesProps) {
                         aria-label={t.productImages.moveDownTitle}
                         disabled={isLast || isTransitionPending}
                         onClick={() => handleMove(img.id, "down")}
-                        className="inline-flex min-h-[36px] items-center justify-center rounded border border-line bg-white px-2 py-1 text-xs font-semibold text-ink hover:bg-surface disabled:cursor-not-allowed disabled:opacity-30"
+                        className="inline-flex min-h-[36px] items-center justify-center rounded border border-line bg-white px-2 py-1 text-xs font-semibold text-ink hover:bg-surface disabled:cursor-not-allowed disabled:opacity-30 cursor-pointer"
                       >
                         {t.productImages.moveDown}
                       </button>
@@ -166,7 +166,7 @@ export function ProductImages({ productId, images, t }: ProductImagesProps) {
                       aria-label={t.productImages.deleteTitle}
                       disabled={isTransitionPending}
                       onClick={() => handleDelete(img.id)}
-                      className="inline-flex min-h-[36px] items-center justify-center rounded border border-red-200 bg-red-50 px-2 py-1 text-xs font-semibold text-red-700 hover:bg-red-100 disabled:cursor-not-allowed disabled:opacity-30"
+                      className="inline-flex min-h-[36px] items-center justify-center rounded border border-red-200 bg-red-50 px-2 py-1 text-xs font-semibold text-red-700 hover:bg-red-100 disabled:cursor-not-allowed disabled:opacity-30 cursor-pointer"
                     >
                       {t.productImages.delete}
                     </button>
@@ -199,7 +199,7 @@ export function ProductImages({ productId, images, t }: ProductImagesProps) {
 
         <input type="hidden" name="productId" value={productId} />
 
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="space-y-3">
           <div>
             <label
               htmlFor="image-file-input"
@@ -218,30 +218,29 @@ export function ProductImages({ productId, images, t }: ProductImagesProps) {
             />
           </div>
 
-          <div>
-            <label
-              htmlFor="image-alt-input"
-              className="block text-xs font-medium uppercase tracking-wider text-muted"
-            >
-              {t.productImages.altLabel}
-            </label>
-            <input
-              id="image-alt-input"
-              name="alt_text"
-              type="text"
-              maxLength={160}
-              placeholder={t.productImages.altPlaceholder}
-              disabled={isPending}
-              className="mt-1 block min-h-[44px] w-full rounded-md border border-line bg-white px-3 py-2 text-sm text-ink shadow-xs focus:border-brand focus:outline-hidden focus:ring-1 focus:ring-brand disabled:opacity-50"
-            />
-          </div>
+          <details className="group text-xs">
+            <summary className="cursor-pointer font-medium text-muted hover:text-ink">
+              {t.productImages.altToggle}
+            </summary>
+            <div className="mt-2 max-w-md">
+              <input
+                id="image-alt-input"
+                name="alt_text"
+                type="text"
+                maxLength={160}
+                placeholder={t.productImages.altPlaceholder}
+                disabled={isPending}
+                className="block min-h-[44px] w-full rounded-md border border-line bg-white px-3 py-2 text-sm text-ink shadow-xs focus:border-brand focus:outline-hidden focus:ring-1 focus:ring-brand disabled:opacity-50"
+              />
+            </div>
+          </details>
         </div>
 
         <div className="flex justify-end">
           <button
             type="submit"
             disabled={isPending}
-            className="inline-flex min-h-[44px] items-center justify-center rounded-md bg-brand px-5 py-2.5 text-xs font-semibold text-white shadow-xs transition-colors hover:bg-brand-hover disabled:opacity-50"
+            className="inline-flex min-h-[44px] items-center justify-center rounded-md bg-brand px-5 py-2.5 text-xs font-semibold text-white shadow-xs transition-colors hover:bg-brand-hover disabled:opacity-50 cursor-pointer"
           >
             {isPending
               ? t.productImages.submittingButton

@@ -8,6 +8,7 @@ import {
   CatalogError,
   createProduct,
   setProductStatus,
+  setVariantStockOnHand,
   updateProduct,
   upsertVariant,
 } from "../../src/lib/admin-catalog";
@@ -364,6 +365,147 @@ describe.skipIf(!url)(
           where p.status = 'active' and p.id = ${product.id}
         `;
         expect(archivedShopProducts).toHaveLength(0);
+      }));
+
+    it("setVariantStockOnHand fixes stock to N (sube, baja, igual = sin movimiento, menor que reservado = error)", () =>
+      inTx(async (tx) => {
+        const db = createTestDb(tx);
+        const adminId = await getAdminId(tx);
+        const product = await createProduct(db, { title: "Fix Stock Test" });
+        const sku = `SKU-FIX-${crypto.randomUUID().slice(0, 8)}`;
+
+        const variant = await upsertVariant(db, {
+          productId: product.id,
+          sku,
+          title: "S",
+          priceCents: 3500,
+        });
+
+        // 1) Sube: de 0 a 10
+        const resUp = await setVariantStockOnHand(db, {
+          variantId: variant.id,
+          targetStockOnHand: 10,
+          adminId,
+          note: "Ajuste inicial a 10",
+        });
+        expect(resUp.stockOnHand).toBe(10);
+        expect(resUp.delta).toBe(10);
+
+        let [inv] = await tx<{ stock_on_hand: number; stock_reserved: number }[]>`
+          select stock_on_hand, stock_reserved from inventory where variant_id = ${variant.id}`;
+        expect(inv.stock_on_hand).toBe(10);
+
+        let movements = await tx<{ delta: number; reason: string }[]>`
+          select delta, reason from inventory_movements where variant_id = ${variant.id} order by created_at asc`;
+        expect(movements).toHaveLength(1);
+        expect(movements[0].delta).toBe(10);
+        expect(movements[0].reason).toBe("adjustment");
+
+        // 2) Baja: de 10 a 3
+        const resDown = await setVariantStockOnHand(db, {
+          variantId: variant.id,
+          targetStockOnHand: 3,
+          adminId,
+          note: "Reduccion a 3",
+        });
+        expect(resDown.stockOnHand).toBe(3);
+        expect(resDown.delta).toBe(-7);
+
+        [inv] = await tx<{ stock_on_hand: number; stock_reserved: number }[]>`
+          select stock_on_hand, stock_reserved from inventory where variant_id = ${variant.id}`;
+        expect(inv.stock_on_hand).toBe(3);
+
+        movements = await tx<{ delta: number; reason: string }[]>`
+          select delta, reason from inventory_movements where variant_id = ${variant.id} order by created_at asc`;
+        expect(movements).toHaveLength(2);
+        expect(movements[1].delta).toBe(-7);
+
+        // 3) Igual: fijar a 3 cuando ya esta en 3 (sin movimiento)
+        const resSame = await setVariantStockOnHand(db, {
+          variantId: variant.id,
+          targetStockOnHand: 3,
+          adminId,
+          note: "Mismo stock",
+        });
+        expect(resSame.stockOnHand).toBe(3);
+        expect(resSame.delta).toBe(0);
+
+        movements = await tx<{ delta: number; reason: string }[]>`
+          select delta, reason from inventory_movements where variant_id = ${variant.id} order by created_at asc`;
+        expect(movements).toHaveLength(2); // No new movement added!
+
+        // 4) Menor que reservado: apartar 2 unidades y tratar de fijar a 1
+        await tx`select reserve_stock(${variant.id}::uuid, 2::integer)`;
+
+        [inv] = await tx<{ stock_on_hand: number; stock_reserved: number }[]>`
+          select stock_on_hand, stock_reserved from inventory where variant_id = ${variant.id}`;
+        expect(inv.stock_reserved).toBe(2);
+        expect(inv.stock_on_hand).toBe(3);
+
+        // Intentar fijar stock a 1 (< 2 reservado) debe fallar
+        await expect(
+          setVariantStockOnHand(db, {
+            variantId: variant.id,
+            targetStockOnHand: 1,
+            adminId,
+          }),
+        ).rejects.toThrow(CatalogError);
+
+        try {
+          await setVariantStockOnHand(db, {
+            variantId: variant.id,
+            targetStockOnHand: 1,
+            adminId,
+          });
+        } catch (err) {
+          expect((err as CatalogError).code).toBe("STOCK_LESS_THAN_RESERVED");
+        }
+
+        // El stock permanece intacto en 3
+        [inv] = await tx<{ stock_on_hand: number; stock_reserved: number }[]>`
+          select stock_on_hand, stock_reserved from inventory where variant_id = ${variant.id}`;
+        expect(inv.stock_on_hand).toBe(3);
+      }));
+
+    it("autogenerates SKU and applies initial stock via restock on new variant", () =>
+      inTx(async (tx) => {
+        const db = createTestDb(tx);
+        const adminId = await getAdminId(tx);
+        const suffix = crypto.randomUUID().slice(0, 8);
+        const product = await createProduct(db, {
+          title: "Body Lace Aria",
+          slug: `body-lace-aria-${suffix}`,
+        });
+
+        // Crear primera talla XL con stock inicial 2
+        const variant1 = await upsertVariant(db, {
+          productId: product.id,
+          title: "XL",
+          priceCents: 4500,
+          initialStock: 2,
+          adminId,
+        });
+
+        const expectedPrefix = `BODYLACEARIA${suffix.toUpperCase()}`.slice(0, 20);
+        expect(variant1.sku).toMatch(new RegExp(`^${expectedPrefix}-XL`));
+
+        const [inv1] = await tx<{ stock_on_hand: number }[]>`
+          select stock_on_hand from inventory where variant_id = ${variant1.id}`;
+        expect(inv1.stock_on_hand).toBe(2);
+
+        const movements1 = await tx<{ delta: number; reason: string }[]>`
+          select delta, reason from inventory_movements where variant_id = ${variant1.id}`;
+        expect(movements1).toHaveLength(1);
+        expect(movements1[0].delta).toBe(2);
+        expect(movements1[0].reason).toBe("restock");
+
+        // Si choca, genera sufijo -2
+        const variant2 = await upsertVariant(db, {
+          productId: product.id,
+          title: "XL",
+          priceCents: 4500,
+        });
+        expect(variant2.sku).toBe(`${variant1.sku}-2`);
       }));
   },
 );

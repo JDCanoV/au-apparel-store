@@ -27,7 +27,8 @@ export type CatalogErrorCode =
   | "STOCK_DELTA_ZERO"
   | "ADMIN_ID_REQUIRED"
   | "VARIANT_ID_REQUIRED"
-  | "STOCK_ADJUSTMENT_INVALID";
+  | "STOCK_ADJUSTMENT_INVALID"
+  | "STOCK_LESS_THAN_RESERVED";
 
 export class CatalogError extends Error {
   constructor(
@@ -215,22 +216,56 @@ export async function setProductStatus(
   });
 }
 
+export async function generateVariantSku(
+  tx: AdminCatalogTx,
+  { productSlug, title }: { productSlug: string; title: string },
+): Promise<string> {
+  const cleanBase = productSlug.replace(/-/g, "").toUpperCase().slice(0, 20);
+  const cleanTalla = title.trim().toUpperCase().replace(/[^A-Z0-9]/g, "");
+  const baseSku = `${cleanBase}-${cleanTalla || "VAR"}`;
+
+  const existing = await tx
+    .select({ sku: variants.sku })
+    .from(variants)
+    .where(sql`${variants.sku} = ${baseSku} or ${variants.sku} like ${baseSku + '-%'}`);
+
+  const existingSkus = new Set(existing.map((e) => e.sku));
+
+  if (!existingSkus.has(baseSku)) {
+    return baseSku;
+  }
+
+  let counter = 2;
+  while (existingSkus.has(`${baseSku}-${counter}`)) {
+    counter++;
+  }
+  return `${baseSku}-${counter}`;
+}
+
 export interface UpsertVariantParams {
   productId: string;
   variantId?: string;
-  sku: string;
+  sku?: string | null;
   title: string;
   priceCents: number;
   compareAtPriceCents?: number | null;
+  initialStock?: number | null;
+  adminId?: string | null;
 }
 
 export async function upsertVariant(
   db: AdminCatalogDb,
-  { productId, variantId, sku, title, priceCents, compareAtPriceCents }: UpsertVariantParams,
+  {
+    productId,
+    variantId,
+    sku,
+    title,
+    priceCents,
+    compareAtPriceCents,
+    initialStock,
+    adminId,
+  }: UpsertVariantParams,
 ): Promise<schema.Variant> {
-  const cleanSku = sku?.trim();
-  if (!cleanSku) throw new CatalogError("El SKU es obligatorio", "SKU_REQUIRED");
-
   const cleanTitle = title?.trim();
   if (!cleanTitle) throw new CatalogError("El título de la variante es obligatorio", "VARIANT_TITLE_REQUIRED");
 
@@ -249,12 +284,20 @@ export async function upsertVariant(
 
   return await db.transaction(async (tx) => {
     const [product] = await tx
-      .select({ id: products.id })
+      .select({ id: products.id, slug: products.slug })
       .from(products)
       .where(eq(products.id, productId))
       .limit(1);
 
     if (!product) throw new CatalogError("Producto no encontrado", "PRODUCT_NOT_FOUND");
+
+    let cleanSku = sku?.trim();
+    if (!cleanSku) {
+      cleanSku = await generateVariantSku(tx, {
+        productSlug: product.slug,
+        title: cleanTitle,
+      });
+    }
 
     const skuFilter = variantId
       ? and(eq(variants.sku, cleanSku), ne(variants.id, variantId))
@@ -315,11 +358,111 @@ export async function upsertVariant(
         .values({ variant_id: variant.id, stock_on_hand: 0, stock_reserved: 0 })
         .onConflictDoNothing();
 
+      if (!variantId && initialStock && initialStock > 0 && adminId) {
+        await tx.execute(
+          sql`select adjust_stock(
+            ${variant.id}::uuid,
+            ${initialStock}::integer,
+            'restock'::text,
+            null::text,
+            ${adminId}::uuid
+          )`,
+        );
+      }
+
       return variant;
     } catch (err: unknown) {
       if (err instanceof CatalogError) throw err;
       if (pgError(err).code === "23505") {
         throw new CatalogError(`Ya existe una variante con el SKU "${cleanSku}"`, "SKU_CONFLICT", { cause: err });
+      }
+      throw err;
+    }
+  });
+}
+
+export interface SetVariantStockOnHandParams {
+  variantId: string;
+  targetStockOnHand: number;
+  adminId: string;
+  note?: string | null;
+}
+
+export interface SetVariantStockOnHandResult {
+  stockOnHand: number;
+  delta: number;
+}
+
+export async function setVariantStockOnHand(
+  db: AdminCatalogDb,
+  { variantId, targetStockOnHand, adminId, note }: SetVariantStockOnHandParams,
+): Promise<SetVariantStockOnHandResult> {
+  if (!Number.isInteger(targetStockOnHand) || targetStockOnHand < 0) {
+    throw new CatalogError("El stock debe ser un número entero mayor o igual a 0", "STOCK_ADJUSTMENT_INVALID");
+  }
+  if (!adminId?.trim()) throw new CatalogError("El identificador del admin es obligatorio", "ADMIN_ID_REQUIRED");
+  if (!variantId?.trim()) throw new CatalogError("El identificador de la variante es obligatorio", "VARIANT_ID_REQUIRED");
+
+  return await db.transaction(async (tx) => {
+    const [inv] = await tx
+      .select({
+        stockOnHand: inventory.stock_on_hand,
+        stockReserved: inventory.stock_reserved,
+      })
+      .from(inventory)
+      .where(eq(inventory.variant_id, variantId))
+      .for("update")
+      .limit(1);
+
+    if (!inv) {
+      const [variant] = await tx
+        .select({ id: variants.id })
+        .from(variants)
+        .where(eq(variants.id, variantId))
+        .limit(1);
+
+      if (!variant) {
+        throw new CatalogError("Variante no encontrada", "VARIANT_NOT_FOUND");
+      }
+    }
+
+    const currentOnHand = inv?.stockOnHand ?? 0;
+    const reserved = inv?.stockReserved ?? 0;
+
+    if (targetStockOnHand < reserved) {
+      throw new CatalogError(
+        "El stock no puede ser menor a las unidades reservadas",
+        "STOCK_LESS_THAN_RESERVED",
+      );
+    }
+
+    const delta = targetStockOnHand - currentOnHand;
+
+    if (delta === 0) {
+      return { stockOnHand: currentOnHand, delta: 0 };
+    }
+
+    try {
+      const result = await tx.execute(
+        sql`select adjust_stock(
+          ${variantId}::uuid,
+          ${delta}::integer,
+          'adjustment'::text,
+          ${note?.trim() || null}::text,
+          ${adminId}::uuid
+        ) as adjust_stock`,
+      );
+
+      const resRow = result[0] as { adjust_stock: number } | undefined;
+      return { stockOnHand: Number(resRow?.adjust_stock ?? targetStockOnHand), delta };
+    } catch (err: unknown) {
+      if (err instanceof CatalogError) throw err;
+      if (pgError(err).message.includes("AJUSTE_INVALIDO")) {
+        throw new CatalogError(
+          "El ajuste de stock no es válido: el stock resultante sería negativo o menor a lo reservado",
+          "STOCK_ADJUSTMENT_INVALID",
+          { cause: err },
+        );
       }
       throw err;
     }
