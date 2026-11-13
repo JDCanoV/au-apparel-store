@@ -9,9 +9,11 @@ import {
   CatalogError,
   createProduct,
   setProductStatus,
+  setVariantStockOnHand,
   updateProduct,
   upsertVariant,
 } from "@/lib/admin-catalog";
+import { setProductCategories } from "@/lib/admin-categories";
 import { parsePriceToCents } from "@/lib/admin-catalog-form";
 import { requireAdmin } from "@/lib/auth/admin";
 import { getDb } from "@/lib/db";
@@ -85,6 +87,36 @@ function getUpdateProductSchema(t: AdminCatalogMessages) {
   });
 }
 
+function getUpdateProductAndCategoriesSchema(t: AdminCatalogMessages) {
+  return z.object({
+    productId: z.string().uuid(t.actions.invalidProductId),
+    title: z
+      .string()
+      .trim()
+      .min(1, t.actions.titleRequired)
+      .max(120, t.actions.titleTooLong),
+    description: z
+      .string()
+      .trim()
+      .max(2000, t.actions.descriptionTooLong)
+      .optional()
+      .or(z.literal(""))
+      .transform((val) => (val === undefined ? undefined : val)),
+    categoryIds: z.array(z.string().uuid(t.actions.invalidData)).default([]),
+  });
+}
+
+function getUpdateProductSlugSchema(t: AdminCatalogMessages) {
+  return z.object({
+    productId: z.string().uuid(t.actions.invalidProductId),
+    slug: z
+      .string()
+      .trim()
+      .min(1, t.actions.slugTooLong)
+      .max(120, t.actions.slugTooLong),
+  });
+}
+
 function getSetProductStatusSchema(t: AdminCatalogMessages) {
   return z.object({
     productId: z.string().uuid(t.actions.invalidProductId),
@@ -105,8 +137,10 @@ function getUpsertVariantSchema(t: AdminCatalogMessages) {
       sku: z
         .string()
         .trim()
-        .min(1, t.actions.skuRequired)
-        .max(64, t.actions.skuTooLong),
+        .max(64, t.actions.skuTooLong)
+        .optional()
+        .or(z.literal(""))
+        .transform((val) => val || undefined),
       title: z
         .string()
         .trim()
@@ -130,6 +164,15 @@ function getUpsertVariantSchema(t: AdminCatalogMessages) {
           message: t.actions.compareAtPriceInvalid,
         })
         .transform((val) => (val ? parsePriceToCents(val) : null)),
+      initialStock: z
+        .string()
+        .trim()
+        .optional()
+        .or(z.literal(""))
+        .refine((val) => val === undefined || val === "" || /^\d+$/.test(val), {
+          message: t.actions.targetStockInvalid,
+        })
+        .transform((val) => (val !== undefined && val !== "" ? Number.parseInt(val, 10) : 0)),
     })
     .refine(
       (data) => {
@@ -146,27 +189,39 @@ function getUpsertVariantSchema(t: AdminCatalogMessages) {
 }
 
 function getAdjustStockSchema(t: AdminCatalogMessages) {
-  return z.object({
-    productId: z.string().uuid(t.actions.invalidProductId),
-    variantId: z.string().uuid(t.actions.invalidVariantId),
-    delta: z
-      .string()
-      .trim()
-      .refine((val) => /^-?\d+$/.test(val), {
-        message: t.actions.deltaInteger,
-      })
-      .transform((val) => Number.parseInt(val, 10))
-      .refine((val) => val !== 0, {
-        message: t.actions.deltaNonZero,
-      }),
-    note: z
-      .string()
-      .trim()
-      .max(200, t.actions.noteTooLong)
-      .optional()
-      .or(z.literal(""))
-      .transform((val) => val || undefined),
-  });
+  return z
+    .object({
+      productId: z.string().uuid(t.actions.invalidProductId),
+      variantId: z.string().uuid(t.actions.invalidVariantId),
+      targetStock: z
+        .string()
+        .trim()
+        .optional()
+        .or(z.literal(""))
+        .refine((val) => val === undefined || val === "" || /^\d+$/.test(val), {
+          message: t.actions.targetStockInvalid,
+        })
+        .transform((val) => (val !== undefined && val !== "" ? Number.parseInt(val, 10) : undefined)),
+      delta: z
+        .string()
+        .trim()
+        .optional()
+        .or(z.literal(""))
+        .refine((val) => val === undefined || val === "" || /^-?\d+$/.test(val), {
+          message: t.actions.deltaInteger,
+        })
+        .transform((val) => (val !== undefined && val !== "" ? Number.parseInt(val, 10) : undefined)),
+      note: z
+        .string()
+        .trim()
+        .max(200, t.actions.noteTooLong)
+        .optional()
+        .or(z.literal(""))
+        .transform((val) => val || undefined),
+    })
+    .refine((data) => data.targetStock !== undefined || data.delta !== undefined, {
+      message: t.actions.invalidData,
+    });
 }
 
 /**
@@ -261,6 +316,106 @@ export async function updateProductAction(
 }
 
 /**
+ * Server action para actualizar nombre, descripción y categorías en un solo guardado.
+ */
+export async function updateProductAndCategoriesAction(
+  _prevState: AdminCatalogActionState,
+  formData: FormData,
+): Promise<AdminCatalogActionState> {
+  await requireAdmin();
+  const locale = await getLocale();
+  const t = adminCatalogMessages[locale];
+
+  const productId = formData.get("productId");
+  const title = formData.get("title");
+  const description = formData.get("description");
+  const rawCategoryIds = formData.getAll("categoryIds");
+
+  const parsed = getUpdateProductAndCategoriesSchema(t).safeParse({
+    productId,
+    title,
+    description,
+    categoryIds: rawCategoryIds,
+  });
+
+  if (!parsed.success) {
+    return {
+      error: parsed.error.issues[0]?.message ?? t.actions.invalidData,
+    };
+  }
+
+  try {
+    const db = getDb();
+    await updateProduct(db, {
+      productId: parsed.data.productId,
+      title: parsed.data.title,
+      description: parsed.data.description,
+    });
+
+    await setProductCategories(db, {
+      productId: parsed.data.productId,
+      categoryIds: parsed.data.categoryIds,
+    });
+
+    revalidatePath("/admin/products");
+    revalidatePath(`/admin/products/${parsed.data.productId}`);
+    revalidatePath("/shop");
+
+    return { success: true };
+  } catch (err: unknown) {
+    if (err instanceof CatalogError) {
+      return { error: translateCatalogError(err, t) };
+    }
+    console.error(err);
+    return {
+      error: t.actions.updateProductGenericError,
+    };
+  }
+}
+
+/**
+ * Server action para actualizar el slug del producto desde Opciones avanzadas.
+ */
+export async function updateProductSlugAction(
+  _prevState: AdminCatalogActionState,
+  formData: FormData,
+): Promise<AdminCatalogActionState> {
+  await requireAdmin();
+  const locale = await getLocale();
+  const t = adminCatalogMessages[locale];
+
+  const parsed = getUpdateProductSlugSchema(t).safeParse(Object.fromEntries(formData));
+
+  if (!parsed.success) {
+    return {
+      error: parsed.error.issues[0]?.message ?? t.actions.invalidData,
+    };
+  }
+
+  try {
+    const db = getDb();
+    await updateProduct(db, {
+      productId: parsed.data.productId,
+      slug: parsed.data.slug,
+    });
+
+    revalidatePath("/admin/products");
+    revalidatePath(`/admin/products/${parsed.data.productId}`);
+    revalidatePath("/shop");
+
+    return { success: true };
+  } catch (err: unknown) {
+    if (err instanceof CatalogError) {
+      return { error: translateCatalogError(err, t) };
+    }
+    console.error(err);
+    return {
+      error: t.actions.updateProductGenericError,
+    };
+  }
+}
+
+/**
  * Server action para cambiar el estado de un producto (draft | active | archived).
  */
 export async function setProductStatusAction(
@@ -303,13 +458,13 @@ export async function setProductStatusAction(
 }
 
 /**
- * Server action para crear o actualizar una variante.
+ * Server action para crear o actualizar una variante/talla.
  */
 export async function upsertVariantAction(
   _prevState: AdminCatalogActionState,
   formData: FormData,
 ): Promise<AdminCatalogActionState> {
-  await requireAdmin();
+  const user = await requireAdmin();
   const locale = await getLocale();
   const t = adminCatalogMessages[locale];
 
@@ -330,6 +485,8 @@ export async function upsertVariantAction(
       title: parsed.data.title,
       priceCents: parsed.data.price,
       compareAtPriceCents: parsed.data.compareAtPrice,
+      initialStock: parsed.data.initialStock,
+      adminId: user.id,
     });
 
     revalidatePath("/admin/products");
@@ -349,7 +506,7 @@ export async function upsertVariantAction(
 }
 
 /**
- * Server action para ajustar el stock de una variante.
+ * Server action para ajustar el stock de una variante fijando las unidades actuales.
  */
 export async function adjustStockAction(
   _prevState: AdminCatalogActionState,
@@ -369,12 +526,21 @@ export async function adjustStockAction(
 
   try {
     const db = getDb();
-    await adjustVariantStock(db, {
-      variantId: parsed.data.variantId,
-      delta: parsed.data.delta,
-      adminId: user.id,
-      note: parsed.data.note,
-    });
+    if (parsed.data.targetStock !== undefined) {
+      await setVariantStockOnHand(db, {
+        variantId: parsed.data.variantId,
+        targetStockOnHand: parsed.data.targetStock,
+        adminId: user.id,
+        note: parsed.data.note,
+      });
+    } else if (parsed.data.delta !== undefined) {
+      await adjustVariantStock(db, {
+        variantId: parsed.data.variantId,
+        delta: parsed.data.delta,
+        adminId: user.id,
+        note: parsed.data.note,
+      });
+    }
 
     revalidatePath("/admin/products");
     revalidatePath(`/admin/products/${parsed.data.productId}`);
