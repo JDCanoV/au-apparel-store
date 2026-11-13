@@ -223,3 +223,20 @@ export async function cancelOrder(
 
   return await db.transaction(run);
 }
+
+/**
+ * Cuenta los pedidos que tienen pago pendiente de confirmar.
+ */
+export async function getPendingOrdersCount(db: AdminOrdersDb): Promise<number> {
+  try {
+    const [result] = await db
+      .select({ count: sql<number>`count(*)::int` })
+      .from(orders)
+      .where(eq(orders.payment_status, "pending"));
+    return Number(result?.count ?? 0);
+  } catch (error) {
+    // El contador del menu no debe tumbar todo el admin.
+    console.error("Error al contar pedidos pendientes:", error);
+    return 0;
+  }
+}

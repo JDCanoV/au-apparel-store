@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 
 import {
   CategoriesList,
@@ -31,17 +30,10 @@ export default async function AdminCategoriesPage() {
 
   return (
     <div className="space-y-6">
-      {/* Encabezado y Breadcrumbs */}
+      {/* Encabezado */}
       <div className="flex flex-col gap-4 border-b border-line pb-5 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <div className="flex items-center gap-2 text-xs text-muted">
-            <Link href="/admin" className="hover:underline hover:text-ink">
-              {t.breadcrumbs.admin}
-            </Link>
-            <span>/</span>
-            <span>{t.breadcrumbs.categories}</span>
-          </div>
-          <h1 className="mt-1 text-2xl font-bold tracking-tight text-ink">
+          <h1 className="text-2xl font-bold tracking-tight text-ink">
             {t.categoriesList.title}
           </h1>
           <p className="mt-1 text-sm text-muted">

@@ -83,7 +83,7 @@ export default async function AdminEditShippingZonePage({
             href="/admin/shipping"
             className="inline-flex min-h-[44px] items-center rounded-md border border-brand bg-white px-3.5 py-2 text-xs font-semibold text-brand shadow-xs hover:bg-brand/5 transition-colors"
           >
-            {t.edit.backToList}
+            ← {t.edit.backToList}
           </Link>
         </div>
       </div>
