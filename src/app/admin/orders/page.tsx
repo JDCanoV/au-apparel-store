@@ -123,17 +123,10 @@ export default async function AdminOrdersPage({
 
   return (
     <div className="space-y-6">
-      {/* Header & Breadcrumb */}
+      {/* Header */}
       <div className="flex flex-col gap-2 border-b border-line pb-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <div className="flex items-center gap-2 text-xs text-muted">
-            <Link href="/admin" className="hover:text-brand transition-colors">
-              {t.breadcrumbAdmin}
-            </Link>
-            <span>/</span>
-            <span className="text-ink font-medium">{t.breadcrumbOrders}</span>
-          </div>
-          <h1 className="mt-1 text-2xl font-display font-medium text-ink">
+          <h1 className="text-2xl font-display font-medium text-ink">
             {t.title}
           </h1>
           <p className="mt-1 text-sm text-muted">

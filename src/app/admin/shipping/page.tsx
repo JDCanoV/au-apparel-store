@@ -35,16 +35,9 @@ export default async function AdminShippingZonesPage() {
 
   return (
     <div className="space-y-8">
-      {/* Header & Breadcrumb */}
+      {/* Header */}
       <div className="border-b border-line pb-5">
-        <div className="flex items-center gap-2 text-xs text-muted">
-          <Link href="/admin" className="hover:underline hover:text-ink">
-            {t.breadcrumbs.admin}
-          </Link>
-          <span>/</span>
-          <span>{t.breadcrumbs.shipping}</span>
-        </div>
-        <div className="mt-1 flex items-center justify-between">
+        <div className="flex items-center justify-between">
           <div>
             <h1 className="text-2xl font-bold tracking-tight text-ink">
               {t.list.title}
