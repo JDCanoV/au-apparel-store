@@ -135,7 +135,7 @@ export function ProductPurchase({ variants, rates, t }: ProductPurchaseProps) {
           </span>
           {selectedVariant.compareAtCents &&
             selectedVariant.compareAtCents > selectedVariant.priceCents && (
-              <span className="text-base text-muted line-through">
+              <span className="text-sm text-muted/60 line-through">
                 {formatAud(selectedVariant.compareAtCents)}
               </span>
             )}

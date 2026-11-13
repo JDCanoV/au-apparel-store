@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { and, eq } from "drizzle-orm";
 
+import { BackLink } from "@/components/product/BackLink";
 import { ProductGallery } from "@/components/product/ProductGallery";
 import { ProductPurchase } from "@/components/product/ProductPurchase";
 import { getDb } from "@/lib/db";
@@ -127,7 +128,9 @@ export default async function ProductDetailPage({
   }
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
+      <BackLink label={t.back} />
+
       {/* Breadcrumb chico: Shop / <titulo> */}
       <nav aria-label="Breadcrumb" className="flex items-center gap-2 text-xs text-muted">
         <Link href="/shop" className="hover:text-ink transition-colors">

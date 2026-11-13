@@ -3,6 +3,7 @@ import Link from "next/link";
 import { z } from "zod";
 
 import { ProductCard } from "@/components/ProductCard";
+import { ScrollActiveIntoView } from "@/components/ScrollActiveIntoView";
 import { categoryDisplayName } from "@/lib/admin-categories";
 import {
   getActiveCategoryBySlug,
@@ -129,8 +130,9 @@ export default async function ShopPage({ searchParams }: ShopPageProps) {
       {chips.length > 0 ? (
         <nav
           aria-label={t.categoriesNavAriaLabel}
-          className="-mx-4 flex items-center gap-2 overflow-x-auto px-4 py-1.5 snap-x snap-mandatory sm:mx-0 sm:flex-wrap sm:justify-center sm:px-0"
+          className="-mx-4 flex items-center gap-2 overflow-x-auto px-4 py-1.5 snap-x snap-proximity scroll-px-4 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:mx-0 sm:flex-wrap sm:justify-center sm:px-0"
         >
+          <ScrollActiveIntoView activeKey={activeCategory?.slug ?? ""} />
           <Link
             href="/shop"
             className={`inline-flex min-h-[44px] shrink-0 snap-start items-center justify-center rounded-full px-5 py-2 text-xs font-medium uppercase tracking-wider transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand ${
