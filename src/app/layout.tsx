@@ -4,6 +4,10 @@ import { Cormorant_Garamond, Poppins, Rubik } from "next/font/google";
 import "./globals.css";
 import { SiteFooter } from "@/components/layout/SiteFooter";
 import { SiteHeader } from "@/components/layout/SiteHeader";
+import {
+  StoreChrome,
+  StoreContentWrapper,
+} from "@/components/layout/StoreChrome";
 import { WhatsAppButton } from "@/components/layout/WhatsAppButton";
 import { getCartItemCount } from "@/lib/cart";
 import { commonMessages } from "@/lib/i18n/messages/common";
@@ -51,26 +55,24 @@ export default async function RootLayout({
       className={`${poppins.variable} ${rubik.variable} ${cormorantGaramond.variable}`}
     >
       <body className="flex min-h-screen flex-col bg-white text-ink font-sans text-[14px] antialiased">
-        {/* Barra de anuncio arriba */}
-        <div className="bg-brand px-4 py-2 text-center text-xs tracking-wide text-white">
-          {t.announcement}
-        </div>
-
-        {/* Header blanco, sticky */}
-        <SiteHeader locale={locale} t={t} cartCount={cartCount} />
-
-        {/* Main con wrapper mx-auto w-full max-w-7xl px-4 sm:px-6 py-8 */}
-        <main className="flex-1">
-          <div className="mx-auto w-full max-w-7xl px-4 sm:px-6 py-8">
-            {children}
+        {/* Barra de anuncio arriba y Header blanco (solo tienda) */}
+        <StoreChrome>
+          <div className="bg-brand px-4 py-2 text-center text-xs tracking-wide text-white">
+            {t.announcement}
           </div>
+          <SiteHeader locale={locale} t={t} cartCount={cartCount} />
+        </StoreChrome>
+
+        {/* Main */}
+        <main className="flex-1">
+          <StoreContentWrapper>{children}</StoreContentWrapper>
         </main>
 
-        {/* Footer */}
-        <SiteFooter t={t} />
-
-        {/* WhatsApp flotante */}
-        <WhatsAppButton ariaLabel={t.whatsapp.buttonLabel} />
+        {/* Footer y WhatsApp flotante (solo tienda) */}
+        <StoreChrome>
+          <SiteFooter t={t} />
+          <WhatsAppButton ariaLabel={t.whatsapp.buttonLabel} />
+        </StoreChrome>
       </body>
     </html>
   );
