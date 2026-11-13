@@ -13,7 +13,9 @@ import {
   upsertVariantAction,
   type AdminCatalogActionState,
 } from "@/actions/admin-catalog";
+import { categoryDisplayName } from "@/lib/admin-categories";
 import { centsToPriceInput } from "@/lib/admin-catalog-form";
+import type { Locale } from "@/lib/i18n/config";
 import { format } from "@/lib/i18n/format";
 import type { AdminCatalogMessages } from "@/lib/i18n/messages/admin-catalog";
 import { formatAud } from "@/lib/money";
@@ -152,6 +154,7 @@ export interface ProductDataAndCategoriesFormProps {
   };
   categories: CategoryOption[];
   assignedCategoryIds: string[];
+  locale: Locale;
   t: AdminCatalogMessages;
 }
 
@@ -159,6 +162,7 @@ export function ProductDataAndCategoriesForm({
   product,
   categories,
   assignedCategoryIds,
+  locale,
   t,
 }: ProductDataAndCategoriesFormProps) {
   const [state, formAction, isPending] = useActionState<
@@ -261,7 +265,12 @@ export function ProductDataAndCategoriesForm({
                       disabled={isPending}
                       className="h-4 w-4 rounded border-line text-brand focus:ring-brand"
                     />
-                    <span className="truncate">{cat.name}</span>
+                    <span className="truncate">
+                      {categoryDisplayName(
+                        { name: cat.name, name_es: cat.name_es ?? null },
+                        locale,
+                      )}
+                    </span>
                   </label>
                 );
               })}

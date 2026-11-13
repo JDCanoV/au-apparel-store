@@ -404,21 +404,30 @@ export async function setVariantStockOnHand(
   if (!variantId?.trim()) throw new CatalogError("El identificador de la variante es obligatorio", "VARIANT_ID_REQUIRED");
 
   return await db.transaction(async (tx) => {
-    const [row] = await tx
+    const [inv] = await tx
       .select({
-        variantId: variants.id,
         stockOnHand: inventory.stock_on_hand,
         stockReserved: inventory.stock_reserved,
       })
-      .from(variants)
-      .leftJoin(inventory, eq(inventory.variant_id, variants.id))
-      .where(eq(variants.id, variantId))
+      .from(inventory)
+      .where(eq(inventory.variant_id, variantId))
+      .for("update")
       .limit(1);
 
-    if (!row) throw new CatalogError("Variante no encontrada", "VARIANT_NOT_FOUND");
+    if (!inv) {
+      const [variant] = await tx
+        .select({ id: variants.id })
+        .from(variants)
+        .where(eq(variants.id, variantId))
+        .limit(1);
 
-    const currentOnHand = row.stockOnHand ?? 0;
-    const reserved = row.stockReserved ?? 0;
+      if (!variant) {
+        throw new CatalogError("Variante no encontrada", "VARIANT_NOT_FOUND");
+      }
+    }
+
+    const currentOnHand = inv?.stockOnHand ?? 0;
+    const reserved = inv?.stockReserved ?? 0;
 
     if (targetStockOnHand < reserved) {
       throw new CatalogError(
