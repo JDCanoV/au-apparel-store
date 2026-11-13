@@ -6,11 +6,6 @@ const en = {
     admin: "Admin",
     categories: "Categories",
   },
-  dashboardCard: {
-    title: "Categories",
-    description: "Manage categories, organize product hierarchy, and handle bilingual names.",
-    action: "View categories →",
-  },
   categoriesList: {
     title: "Category Management",
     description: "Create and organize product categories with English and Spanish titles.",
@@ -96,11 +91,6 @@ const es: typeof en = {
   breadcrumbs: {
     admin: "Admin",
     categories: "Categorías",
-  },
-  dashboardCard: {
-    title: "Categorías",
-    description: "Gestioná categorías, organizá el catálogo y configurá nombres bilingües.",
-    action: "Ver categorías →",
   },
   categoriesList: {
     title: "Gestión de Categorías",
