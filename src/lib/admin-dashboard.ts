@@ -1,5 +1,6 @@
-import { and, asc, count, eq, sql } from "drizzle-orm";
+import { and, asc, eq, sql } from "drizzle-orm";
 
+import { getPendingOrdersCount } from "@/lib/admin-orders";
 import { getDb, type Db } from "@/lib/db";
 import { inventory, orders, products, variants } from "@/lib/db/schema";
 
@@ -36,21 +37,6 @@ export interface AdminDashboardData {
   pendingOrders: PendingOrderItem[];
   lowStockVariants: LowStockVariantItem[];
   metrics: DashboardMetrics;
-}
-
-/**
- * Obtiene la cantidad total de pedidos pendientes de pago.
- */
-export async function getPendingOrdersCount(
-  options: { db?: Db } = {},
-): Promise<number> {
-  const db = options.db ?? getDb();
-  const [result] = await db
-    .select({ count: count() })
-    .from(orders)
-    .where(eq(orders.payment_status, "pending"));
-
-  return Number(result?.count ?? 0);
 }
 
 /**
@@ -178,7 +164,7 @@ export async function getAdminDashboardData(
 
   const [pendingOrdersCount, pendingOrders, lowStockVariants, metrics] =
     await Promise.all([
-      getPendingOrdersCount({ db }),
+      getPendingOrdersCount(db),
       getPendingOrders({ db, limit: 5 }),
       getLowStockVariants({ db, limit: 8 }),
       getDashboardMetrics({ db }),
