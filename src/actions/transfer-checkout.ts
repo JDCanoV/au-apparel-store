@@ -2,24 +2,22 @@
 
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
-import { eq, inArray, sql } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import { z } from "zod";
 
 import { getCartDetailed, getExistingCart } from "@/lib/cart";
+import { placeCheckoutOrder } from "@/lib/checkout";
 import { getDb } from "@/lib/db";
+import { shippingZones } from "@/lib/db/schema";
 import {
-  cartItems,
-  carts,
-  orderAddresses,
-  orderItems,
-  orders,
-  payments,
-  shippingZones,
-  stockReservations,
-} from "@/lib/db/schema";
+  GiftCardError,
+  getGiftCardByCode,
+  giftCardAvailableCents,
+  isGiftCardUsable,
+  normalizeGiftCardCode,
+} from "@/lib/gift-cards";
 import { checkoutMessages, type CheckoutMessages } from "@/lib/i18n/messages/checkout";
 import { format, getLocale } from "@/lib/i18n/server";
-import { calcOrderTotals, gstFromInclusiveCents } from "@/lib/money";
 import { resolveShippingZone, shippingConfigFromZone } from "@/lib/shipping";
 
 const AU_STATES = ["NSW", "VIC", "QLD", "WA", "SA", "TAS", "ACT", "NT"] as const;
@@ -89,6 +87,51 @@ export type TransferCheckoutState = {
   fieldErrors?: Record<string, string>;
 };
 
+export type CheckGiftCardResult =
+  | { success: true; code: string; balanceCents: number }
+  | { success: false; error: string };
+
+const checkGiftCardInputSchema = z.string().trim().min(1);
+
+export async function checkGiftCardAction(
+  rawCode: unknown,
+): Promise<CheckGiftCardResult> {
+  const locale = await getLocale();
+  const t = checkoutMessages[locale];
+  const genericError = t.giftCard.invalidOrEmpty;
+
+  const parsed = checkGiftCardInputSchema.safeParse(rawCode);
+  if (!parsed.success) {
+    return { success: false, error: genericError };
+  }
+
+  const normalized = normalizeGiftCardCode(parsed.data);
+  if (!normalized) {
+    return { success: false, error: genericError };
+  }
+
+  try {
+    const db = getDb();
+    const card = await getGiftCardByCode(db, normalized);
+    if (!card || !isGiftCardUsable(card)) {
+      return { success: false, error: genericError };
+    }
+
+    const available = giftCardAvailableCents(card);
+    if (available <= 0) {
+      return { success: false, error: genericError };
+    }
+
+    return {
+      success: true,
+      code: card.code,
+      balanceCents: available,
+    };
+  } catch {
+    return { success: false, error: genericError };
+  }
+}
+
 export async function placeTransferOrder(
   _prevState: TransferCheckoutState,
   formData: FormData,
@@ -112,6 +155,10 @@ export async function placeTransferOrder(
     postcode: String(formData.get("postcode") ?? "").trim() || undefined,
     shipping_method: String(formData.get("shipping_method") ?? "standard").trim(),
   };
+
+  const rawGiftCardCode = formData.get("gift_card_code")
+    ? String(formData.get("gift_card_code")).trim()
+    : null;
 
   const parsed = schema.safeParse(rawData);
   if (!parsed.success) {
@@ -172,7 +219,7 @@ export async function placeTransferOrder(
     };
   }
 
-  const { config: shippingConfig, expressAvailable } = shippingConfigFromZone(matchedZone);
+  const { expressAvailable } = shippingConfigFromZone(matchedZone);
 
   // Si express es null en la zona, rechazar express antes de calcular totales
   if (input.shipping_method === "express" && !expressAvailable) {
@@ -184,132 +231,39 @@ export async function placeTransferOrder(
     };
   }
 
-  // Totales calculados exclusivamente en el servidor desde la DB
-  const totals = calcOrderTotals(
-    lines.map((l) => ({ unitPriceCents: l.unitPriceCents, quantity: l.quantity })),
-    input.shipping_method,
-    shippingConfig,
-  );
-
   let orderId: string;
 
   try {
-    orderId = await db.transaction(async (tx) => {
-      // 1) Insertar orden pendiente
-      const [order] = await tx
-        .insert(orders)
-        .values({
-          email: input.email,
-          customer_name: input.customer_name,
-          phone: input.whatsapp,
-          shipping_method: input.shipping_method,
-          shipping_zone_id: matchedZone.id,
-          payment_method: "bank_transfer",
-          payment_status: "pending",
-          fulfillment_status: "unfulfilled",
-          subtotal_cents: totals.subtotalCents,
-          discount_total_cents: totals.discountCents,
-          shipping_total_cents: totals.shippingCents,
-          gst_total_cents: totals.gstTotalCents,
-          grand_total_cents: totals.grandTotalCents,
-          placed_at: sql`now()`,
-          expires_at: sql`now() + interval '24 hours'`,
-        })
-        .returning({ id: orders.id });
-
-      // 2) Snapshots de ítems
-      await tx.insert(orderItems).values(
-        lines.map((line) => {
-          const lineTotal = line.unitPriceCents * line.quantity;
-          return {
-            order_id: order.id,
-            variant_id: line.variantId,
-            product_title: line.productTitle,
-            variant_title: line.variantTitle,
-            sku: line.sku,
-            unit_price_cents: line.unitPriceCents,
-            quantity: line.quantity,
-            line_subtotal_cents: lineTotal,
-            line_discount_cents: 0,
-            line_gst_cents: gstFromInclusiveCents(lineTotal),
-            line_total_cents: lineTotal,
-          };
-        }),
-      );
-
-      // 3) Dirección de envío
-      const normalizedState =
-        input.country === "AU"
-          ? (input.state ?? "").toUpperCase()
-          : input.state || null;
-      const normalizedPostcode =
-        input.country === "AU"
-          ? input.postcode ?? null
-          : input.postcode || null;
-
-      await tx.insert(orderAddresses).values({
-        order_id: order.id,
-        kind: "shipping",
-        first_name: input.first_name,
-        last_name: input.last_name,
-        line1: input.line1,
-        line2: input.line2 || null,
-        suburb: input.suburb || null,
-        city: input.city || null,
-        state: normalizedState,
-        postcode: normalizedPostcode,
-        country: input.country,
-        phone: input.whatsapp,
-      });
-
-      // 4) Reservar stock atómicamente por 24 horas
-      const reservationIds: string[] = [];
-      for (const line of lines) {
-        const rows = (await tx.execute(sql`
-          select reserve_stock(
-            ${line.variantId}::uuid,
-            ${line.quantity}::int,
-            now() + interval '24 hours',
-            ${cart.id}::uuid,
-            null
-          ) as reservation_id
-        `)) as unknown as Array<{ reservation_id: string }>;
-
-        const reservationId = rows[0]?.reservation_id;
-        if (!reservationId) {
-          throw new Error("STOCK_INSUFICIENTE");
-        }
-        reservationIds.push(reservationId);
-      }
-
-      // Asignar order_id a las reservas
-      await tx
-        .update(stockReservations)
-        .set({ order_id: order.id })
-        .where(inArray(stockReservations.id, reservationIds));
-
-      // 5) Insertar registro de pago por transferencia
-      await tx.insert(payments).values({
-        order_id: order.id,
-        provider: "bank_transfer",
-        method: "bank_transfer",
-        status: "requires_action",
-        amount_cents: totals.grandTotalCents,
-      });
-
-      // 6) Vaciar carrito y marcarlo como convertido
-      await tx.delete(cartItems).where(eq(cartItems.cart_id, cart.id));
-      await tx.update(carts).set({ status: "converted" }).where(eq(carts.id, cart.id));
-
-      return order.id;
+    const result = await placeCheckoutOrder({
+      input,
+      lines,
+      shippingZone: matchedZone,
+      cartId: cart.id,
+      giftCardCode: rawGiftCardCode || null,
     });
+    orderId = result.orderId;
   } catch (err: unknown) {
-    // Drizzle wraps Postgres errors (DrizzleQueryError): the RAISE text lives in `cause`.
+    if (err instanceof GiftCardError) {
+      return {
+        error: t.giftCard.invalidOrEmpty,
+        fieldErrors: {
+          gift_card_code: t.giftCard.invalidOrEmpty,
+        },
+      };
+    }
     const cause = err instanceof Error ? err.cause : undefined;
     const errorMsg = `${err instanceof Error ? err.message : String(err)} ${cause instanceof Error ? cause.message : ""}`;
     if (errorMsg.includes("STOCK_INSUFICIENTE")) {
       return {
         error: t.errors.stockInsufficient,
+      };
+    }
+    if (errorMsg.includes("GIFT_CARD")) {
+      return {
+        error: t.giftCard.invalidOrEmpty,
+        fieldErrors: {
+          gift_card_code: t.giftCard.invalidOrEmpty,
+        },
       };
     }
     throw err;
