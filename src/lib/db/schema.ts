@@ -443,6 +443,7 @@ export const orders = pgTable(
     shipping_total_cents: integer("shipping_total_cents").notNull().default(0),
     gst_total_cents: integer("gst_total_cents").notNull().default(0),
     grand_total_cents: integer("grand_total_cents").notNull().default(0),
+    gift_card_total_cents: integer("gift_card_total_cents").notNull().default(0),
     amount_refunded_cents: integer("amount_refunded_cents").notNull().default(0),
     discount_code: text("discount_code"),
     shipping_method: text("shipping_method"),
@@ -464,7 +465,15 @@ export const orders = pgTable(
       .where(sql`${t.payment_status} = 'pending'`),
     check(
       "orders_payment_method_check",
-      sql`${t.payment_method} in ('bank_transfer','stripe')`,
+      sql`${t.payment_method} in ('bank_transfer','stripe','gift_card')`,
+    ),
+    check(
+      "orders_gift_card_total_cents_nonneg",
+      sql`${t.gift_card_total_cents} >= 0`,
+    ),
+    check(
+      "orders_gift_card_lte_grand_total",
+      sql`${t.gift_card_total_cents} <= ${t.grand_total_cents}`,
     ),
     check(
       "orders_payment_status_check",
@@ -742,6 +751,105 @@ export const webhookEvents = pgTable(
 );
 
 // ---------------------------------------------------------------------
+// Tarjetas de regalo (gift cards)
+// ---------------------------------------------------------------------
+export const giftCards = pgTable(
+  "gift_cards",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    code: text("code").notNull().unique(),
+    initial_cents: integer("initial_cents").notNull(),
+    balance_cents: integer("balance_cents").notNull(),
+    reserved_cents: integer("reserved_cents").notNull().default(0),
+    currency: char("currency", { length: 3 }).notNull().default("AUD"),
+    status: text("status").notNull().default("active"),
+    issued_at: timestamp("issued_at", { withTimezone: true }).notNull().defaultNow(),
+    expires_at: timestamp("expires_at", { withTimezone: true }).notNull(),
+    recipient_name: text("recipient_name"),
+    recipient_contact: text("recipient_contact"),
+    note: text("note"),
+    issued_by: uuid("issued_by"),
+    voided_at: timestamp("voided_at", { withTimezone: true }),
+    created_at: createdAt(),
+    updated_at: updatedAt(),
+  },
+  (t) => [
+    index("gift_cards_status_idx").on(t.status),
+    index("gift_cards_expires_at_idx").on(t.expires_at),
+    check(
+      "gift_cards_code_format",
+      sql`${t.code} ~ '^[A-Z0-9]{4}-[A-Z0-9]{4}-[A-Z0-9]{4}-[A-Z0-9]{4}$'`,
+    ),
+    check("gift_cards_initial_cents_pos", sql`${t.initial_cents} > 0`),
+    check("gift_cards_balance_cents_nonneg", sql`${t.balance_cents} >= 0`),
+    check("gift_cards_reserved_cents_nonneg", sql`${t.reserved_cents} >= 0`),
+    check("gift_cards_reserved_lte_balance", sql`${t.reserved_cents} <= ${t.balance_cents}`),
+    check("gift_cards_balance_lte_initial", sql`${t.balance_cents} <= ${t.initial_cents}`),
+    check("gift_cards_status_check", sql`${t.status} in ('active','void')`),
+    check(
+      "gift_cards_expiry_min_3_years",
+      sql`${t.expires_at} >= ${t.issued_at} + interval '3 years'`,
+    ),
+  ],
+);
+
+export const giftCardHolds = pgTable(
+  "gift_card_holds",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    gift_card_id: uuid("gift_card_id")
+      .notNull()
+      .references(() => giftCards.id, { onDelete: "restrict" }),
+    order_id: uuid("order_id")
+      .notNull()
+      .unique()
+      .references(() => orders.id, { onDelete: "cascade" }),
+    amount_cents: integer("amount_cents").notNull(),
+    status: text("status").notNull().default("active"),
+    created_at: createdAt(),
+    resolved_at: timestamp("resolved_at", { withTimezone: true }),
+  },
+  (t) => [
+    index("gift_card_holds_gift_card_status_idx").on(t.gift_card_id, t.status),
+    index("gift_card_holds_order_idx").on(t.order_id),
+    check("gift_card_holds_amount_cents_pos", sql`${t.amount_cents} > 0`),
+    check(
+      "gift_card_holds_status_check",
+      sql`${t.status} in ('active','captured','released')`,
+    ),
+  ],
+);
+
+export const giftCardTransactions = pgTable(
+  "gift_card_transactions",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    gift_card_id: uuid("gift_card_id")
+      .notNull()
+      .references(() => giftCards.id, { onDelete: "restrict" }),
+    order_id: uuid("order_id").references(() => orders.id, { onDelete: "set null" }),
+    type: text("type").notNull(),
+    amount_cents: integer("amount_cents").notNull(),
+    balance_after_cents: integer("balance_after_cents").notNull(),
+    note: text("note"),
+    created_by: text("created_by").notNull().default("system"),
+    created_at: createdAt(),
+  },
+  (t) => [
+    index("gift_card_transactions_card_idx").on(t.gift_card_id, t.created_at.desc()),
+    index("gift_card_transactions_order_idx").on(t.order_id),
+    check(
+      "gift_card_transactions_type_check",
+      sql`${t.type} in ('issue','hold','capture','release','void')`,
+    ),
+    check(
+      "gift_card_transactions_balance_after_cents_nonneg",
+      sql`${t.balance_after_cents} >= 0`,
+    ),
+  ],
+);
+
+// ---------------------------------------------------------------------
 // Tipos inferidos
 // ---------------------------------------------------------------------
 export type Category = typeof categories.$inferSelect;
@@ -758,3 +866,6 @@ export type StockReservation = typeof stockReservations.$inferSelect;
 export type WebhookEvent = typeof webhookEvents.$inferSelect;
 export type ShippingZone = typeof shippingZones.$inferSelect;
 export type StoreSettings = typeof storeSettings.$inferSelect;
+export type GiftCard = typeof giftCards.$inferSelect;
+export type GiftCardHold = typeof giftCardHolds.$inferSelect;
+export type GiftCardTransaction = typeof giftCardTransactions.$inferSelect;
