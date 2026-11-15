@@ -37,6 +37,7 @@ export function AdminNav({
     },
     { href: "/admin/products", label: t.nav.products },
     { href: "/admin/categories", label: t.nav.categories },
+    { href: "/admin/gift-cards", label: t.nav.giftCards },
     { href: "/admin/shipping", label: t.nav.shipping },
   ];
 
