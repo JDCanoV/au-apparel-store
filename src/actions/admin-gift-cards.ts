@@ -3,13 +3,15 @@
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { eq } from "drizzle-orm";
-import { z } from "zod";
 
+import {
+  getIssueGiftCardSchema,
+  getVoidGiftCardSchema,
+} from "@/lib/admin-gift-cards-form";
 import { requireAdmin } from "@/lib/auth/admin";
 import { getDb } from "@/lib/db";
 import { giftCards } from "@/lib/db/schema";
 import {
-  GIFT_CARD_AMOUNTS_CENTS,
   GiftCardError,
   issueGiftCard,
   voidGiftCard,
@@ -28,66 +30,6 @@ export type VoidGiftCardActionState = {
   error?: string | null;
   success?: boolean;
 } | null;
-
-export function getIssueGiftCardSchema(t: AdminGiftCardsMessages) {
-  return z.object({
-    amountCents: z.preprocess(
-      (val) => {
-        if (typeof val === "string") {
-          const parsed = parseInt(val, 10);
-          return Number.isNaN(parsed) ? val : parsed;
-        }
-        return val;
-      },
-      z.union(
-        [
-          z.literal(2500),
-          z.literal(5000),
-          z.literal(10000),
-          z.literal(15000),
-        ],
-        { message: t.actions.AMOUNT_NOT_ALLOWED },
-      ),
-    ),
-    recipientName: z
-      .string()
-      .trim()
-      .max(80, t.actions.recipientNameTooLong)
-      .optional()
-      .or(z.literal(""))
-      .transform((val) => (val && val.length > 0 ? val : undefined)),
-    recipientContact: z
-      .string()
-      .trim()
-      .optional()
-      .or(z.literal(""))
-      .refine(
-        (val) => !val || /^\+[1-9]\d{6,14}$/.test(val),
-        t.actions.recipientContactInvalid,
-      )
-      .transform((val) => (val && val.length > 0 ? val : undefined)),
-    note: z
-      .string()
-      .trim()
-      .max(200, t.actions.noteTooLong)
-      .optional()
-      .or(z.literal(""))
-      .transform((val) => (val && val.length > 0 ? val : undefined)),
-  });
-}
-
-export function getVoidGiftCardSchema(t: AdminGiftCardsMessages) {
-  return z.object({
-    id: z.string().uuid(t.actions.CODE_INVALID),
-    note: z
-      .string()
-      .trim()
-      .max(200, t.actions.voidReasonTooLong)
-      .optional()
-      .or(z.literal(""))
-      .transform((val) => (val && val.length > 0 ? val : undefined)),
-  });
-}
 
 function translateGiftCardError(
   err: GiftCardError,

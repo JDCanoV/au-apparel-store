@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   getIssueGiftCardSchema,
   getVoidGiftCardSchema,
-} from "../src/actions/admin-gift-cards";
+} from "../src/lib/admin-gift-cards-form";
 import {
   getGiftCardDisplayStatus,
   maskGiftCardCode,
