@@ -56,7 +56,18 @@ function formatSydneyExpiry(
   return isPast ? `${formatted} ${t.expiry.expiredSuffix}` : formatted;
 }
 
-function renderStatusBadge(status: string, t: AdminOrdersMessages["orders"]) {
+function renderStatusBadge(
+  status: string,
+  paymentMethod: string,
+  t: AdminOrdersMessages["orders"],
+) {
+  if (paymentMethod === "gift_card") {
+    return (
+      <span className="inline-flex items-center rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-medium text-emerald-800 border border-emerald-300">
+        {t.badges.paidWithGiftCard}
+      </span>
+    );
+  }
   switch (status) {
     case "pending":
       return (
@@ -169,7 +180,10 @@ export default async function AdminOrdersPage({
               const clientName = order.customer_name || order.email;
               const formattedDate = formatSydneyDateTime(order.placed_at ?? order.created_at, locale);
               const formattedExpiry = formatSydneyExpiry(order.expires_at, order.payment_status, locale, t);
-              const formattedTotal = formatAud(order.grand_total_cents);
+              const grandTotalCents = Number(order.grand_total_cents);
+              const giftCardTotalCents = Number(order.gift_card_total_cents ?? 0);
+              const toTransferCents = Math.max(0, grandTotalCents - giftCardTotalCents);
+              const formattedTotal = formatAud(grandTotalCents);
 
               return (
                 <div
@@ -183,7 +197,7 @@ export default async function AdminOrdersPage({
                     >
                       {orderRef}
                     </Link>
-                    {renderStatusBadge(order.payment_status, t)}
+                    {renderStatusBadge(order.payment_status, order.payment_method, t)}
                   </div>
 
                   <div className="text-xs space-y-1">
@@ -199,16 +213,30 @@ export default async function AdminOrdersPage({
                     </div>
                   </div>
 
-                  <div className="flex items-center justify-between border-t border-line pt-3">
-                    <span className="text-sm font-semibold text-ink">
-                      {formattedTotal}
-                    </span>
-                    <Link
-                      href={`/admin/orders/${order.id}`}
-                      className="inline-flex items-center text-xs font-medium text-brand hover:underline min-h-[44px]"
-                    >
-                      {t.viewDetails}
-                    </Link>
+                  <div className="border-t border-line pt-3 space-y-1">
+                    <div className="flex items-center justify-between">
+                      <span className="text-sm font-semibold text-ink">
+                        {formattedTotal}
+                      </span>
+                      <Link
+                        href={`/admin/orders/${order.id}`}
+                        className="inline-flex items-center text-xs font-medium text-brand hover:underline min-h-[44px]"
+                      >
+                        {t.viewDetails}
+                      </Link>
+                    </div>
+                    {giftCardTotalCents > 0 && (
+                      <div className="text-xs text-muted space-y-0.5">
+                        <div>
+                          {t.table.giftCardCovered}: -{formatAud(giftCardTotalCents)}
+                        </div>
+                        {order.payment_method !== "gift_card" && toTransferCents > 0 && (
+                          <div className="font-medium text-brand">
+                            {t.table.toTransfer}: {formatAud(toTransferCents)}
+                          </div>
+                        )}
+                      </div>
+                    )}
                   </div>
                 </div>
               );
@@ -249,7 +277,10 @@ export default async function AdminOrdersPage({
                   const clientName = order.customer_name || order.email;
                   const formattedDate = formatSydneyDateTime(order.placed_at ?? order.created_at, locale);
                   const formattedExpiry = formatSydneyExpiry(order.expires_at, order.payment_status, locale, t);
-                  const formattedTotal = formatAud(order.grand_total_cents);
+                  const grandTotalCents = Number(order.grand_total_cents);
+                  const giftCardTotalCents = Number(order.gift_card_total_cents ?? 0);
+                  const toTransferCents = Math.max(0, grandTotalCents - giftCardTotalCents);
+                  const formattedTotal = formatAud(grandTotalCents);
 
                   return (
                     <tr key={order.id} className="hover:bg-surface/50 transition-colors">
@@ -270,11 +301,23 @@ export default async function AdminOrdersPage({
                           <div className="text-xs text-muted">{order.email}</div>
                         )}
                       </td>
-                      <td className="whitespace-nowrap px-4 py-3 font-medium text-ink">
-                        {formattedTotal}
+                      <td className="whitespace-nowrap px-4 py-3 text-ink">
+                        <div className="font-medium">{formattedTotal}</div>
+                        {giftCardTotalCents > 0 && (
+                          <div className="text-xs text-muted">
+                            <div>
+                              {t.table.giftCardCovered}: -{formatAud(giftCardTotalCents)}
+                            </div>
+                            {order.payment_method !== "gift_card" && toTransferCents > 0 && (
+                              <div className="font-medium text-brand">
+                                {t.table.toTransfer}: {formatAud(toTransferCents)}
+                              </div>
+                            )}
+                          </div>
+                        )}
                       </td>
                       <td className="whitespace-nowrap px-4 py-3">
-                        {renderStatusBadge(order.payment_status, t)}
+                        {renderStatusBadge(order.payment_status, order.payment_method, t)}
                       </td>
                       <td className="whitespace-nowrap px-4 py-3 text-xs text-muted font-mono">
                         {formattedExpiry}

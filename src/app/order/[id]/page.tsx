@@ -128,15 +128,25 @@ export default async function OrderPage({
   const currentStatus = statusInfo(order.payment_status, t.status);
   const whatsappNumber = settings?.whatsapp_number;
   const orderRef = order.order_ref ?? "—";
-  const formattedTotal = formatAud(order.grand_total_cents);
+  const grandTotalCents = Number(order.grand_total_cents);
+  const giftCardTotalCents = Number(order.gift_card_total_cents ?? 0);
+  const toTransferCents = Math.max(0, grandTotalCents - giftCardTotalCents);
+
+  const isFullyPaidByGiftCard =
+    order.payment_method === "gift_card" ||
+    (order.payment_status === "paid" && giftCardTotalCents >= grandTotalCents);
+
+  const formattedTotal = formatAud(grandTotalCents);
+  const formattedTransfer = formatAud(toTransferCents);
 
   const whatsappMessage = format(t.whatsapp.messageTemplate, {
     orderRef,
-    total: formattedTotal,
+    total: formattedTransfer,
   });
-  const whatsappUrl = whatsappNumber
-    ? buildWhatsAppLink(whatsappNumber, whatsappMessage)
-    : null;
+  const whatsappUrl =
+    whatsappNumber && !isFullyPaidByGiftCard
+      ? buildWhatsAppLink(whatsappNumber, whatsappMessage)
+      : null;
 
   return (
     <div className="mx-auto max-w-3xl space-y-8 py-4">
@@ -168,110 +178,112 @@ export default async function OrderPage({
       </div>
 
       {/* Tarjeta destacada con los datos bancarios y la referencia */}
-      <div className="rounded-lg border border-line bg-surface/50 p-6 sm:p-8 space-y-6 shadow-xs">
-        <div>
-          <h2 className="text-xs font-semibold uppercase tracking-widest text-ink">
-            {t.bank.title}
-          </h2>
-          <p className="mt-1 text-sm text-muted leading-relaxed">
-            {t.bank.subtitle}
-          </p>
-        </div>
-
-        <div className="rounded-md border border-line bg-white p-5 space-y-4">
-          <div className="rounded-md border border-brand/20 bg-brand/5 p-4">
-            <div className="flex flex-col sm:flex-row sm:items-baseline gap-2">
-              <span className="text-xs font-semibold uppercase tracking-wider text-brand">
-                {t.bank.requiredReference}:
-              </span>
-              <span className="font-mono text-lg font-bold text-ink">
-                {orderRef}
-              </span>
-            </div>
-            <p className="mt-1 text-xs text-muted">
-              {t.bank.requiredReferenceNotice}
+      {!isFullyPaidByGiftCard && order.payment_status === "pending" && (
+        <div className="rounded-lg border border-line bg-surface/50 p-6 sm:p-8 space-y-6 shadow-xs">
+          <div>
+            <h2 className="text-xs font-semibold uppercase tracking-widest text-ink">
+              {t.bank.title}
+            </h2>
+            <p className="mt-1 text-sm text-muted leading-relaxed">
+              {t.bank.subtitle}
             </p>
           </div>
 
-          <dl className="grid grid-cols-1 gap-x-6 gap-y-4 text-sm sm:grid-cols-2 pt-1">
-            <div>
-              <dt className="text-[11px] font-medium uppercase tracking-wider text-muted">
-                {t.bank.accountHolder}
-              </dt>
-              <dd className="mt-0.5 font-medium text-ink">
-                {settings?.bank_account_name ?? "AU Apparel Pty Ltd"}
-              </dd>
+          <div className="rounded-md border border-line bg-white p-5 space-y-4">
+            <div className="rounded-md border border-brand/20 bg-brand/5 p-4">
+              <div className="flex flex-col sm:flex-row sm:items-baseline gap-2">
+                <span className="text-xs font-semibold uppercase tracking-wider text-brand">
+                  {t.bank.requiredReference}:
+                </span>
+                <span className="font-mono text-lg font-bold text-ink">
+                  {orderRef}
+                </span>
+              </div>
+              <p className="mt-1 text-xs text-muted">
+                {t.bank.requiredReferenceNotice}
+              </p>
             </div>
-            <div>
-              <dt className="text-[11px] font-medium uppercase tracking-wider text-muted">
-                {t.bank.bsb}
-              </dt>
-              <dd className="mt-0.5 font-mono font-medium text-ink">
-                {settings?.bank_bsb ?? "—"}
-              </dd>
-            </div>
-            <div>
-              <dt className="text-[11px] font-medium uppercase tracking-wider text-muted">
-                {t.bank.accountNumber}
-              </dt>
-              <dd className="mt-0.5 font-mono font-medium text-ink">
-                {settings?.bank_account_number ?? "—"}
-              </dd>
-            </div>
-            <div>
-              <dt className="text-[11px] font-medium uppercase tracking-wider text-muted">
-                {t.bank.payId}
-              </dt>
-              <dd className="mt-0.5 font-mono font-medium text-ink">
-                {settings?.bank_payid ?? "—"}
-              </dd>
-            </div>
-            <div className="sm:col-span-2">
-              <dt className="text-[11px] font-medium uppercase tracking-wider text-muted">
-                {t.bank.exactAmount}
-              </dt>
-              <dd className="mt-0.5 text-base font-semibold text-ink">
-                {formattedTotal} AUD
-              </dd>
-            </div>
-            <div className="sm:col-span-2">
-              <dt className="text-[11px] font-medium uppercase tracking-wider text-muted">
-                {t.bank.deadline}
-              </dt>
-              <dd className="mt-0.5 font-medium text-red-700">
-                {formatDeadline(order.expires_at, locale, t)}
-              </dd>
-            </div>
-            {settings?.bank_transfer_instructions && (
-              <div className="sm:col-span-2 border-t border-line pt-3">
+
+            <dl className="grid grid-cols-1 gap-x-6 gap-y-4 text-sm sm:grid-cols-2 pt-1">
+              <div>
                 <dt className="text-[11px] font-medium uppercase tracking-wider text-muted">
-                  {t.bank.instructions}
+                  {t.bank.accountHolder}
                 </dt>
-                <dd className="mt-1 text-xs text-ink whitespace-pre-line leading-relaxed">
-                  {settings.bank_transfer_instructions}
+                <dd className="mt-0.5 font-medium text-ink">
+                  {settings?.bank_account_name ?? "AU Apparel Pty Ltd"}
                 </dd>
               </div>
-            )}
-          </dl>
-        </div>
-
-        {/* Botón WhatsApp verde */}
-        {whatsappUrl && (
-          <div className="space-y-2 pt-1">
-            <a
-              href={whatsappUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex w-full min-h-[44px] items-center justify-center gap-2 rounded-md bg-emerald-600 px-5 py-3 text-center text-sm font-semibold text-white shadow-xs transition hover:bg-emerald-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600"
-            >
-              <span>{t.whatsapp.button}</span>
-            </a>
-            <p className="text-center text-xs text-muted">
-              {t.whatsapp.notice}
-            </p>
+              <div>
+                <dt className="text-[11px] font-medium uppercase tracking-wider text-muted">
+                  {t.bank.bsb}
+                </dt>
+                <dd className="mt-0.5 font-mono font-medium text-ink">
+                  {settings?.bank_bsb ?? "—"}
+                </dd>
+              </div>
+              <div>
+                <dt className="text-[11px] font-medium uppercase tracking-wider text-muted">
+                  {t.bank.accountNumber}
+                </dt>
+                <dd className="mt-0.5 font-mono font-medium text-ink">
+                  {settings?.bank_account_number ?? "—"}
+                </dd>
+              </div>
+              <div>
+                <dt className="text-[11px] font-medium uppercase tracking-wider text-muted">
+                  {t.bank.payId}
+                </dt>
+                <dd className="mt-0.5 font-mono font-medium text-ink">
+                  {settings?.bank_payid ?? "—"}
+                </dd>
+              </div>
+              <div className="sm:col-span-2">
+                <dt className="text-[11px] font-medium uppercase tracking-wider text-muted">
+                  {t.bank.exactAmount}
+                </dt>
+                <dd className="mt-0.5 text-base font-semibold text-ink">
+                  {formattedTransfer} AUD
+                </dd>
+              </div>
+              <div className="sm:col-span-2">
+                <dt className="text-[11px] font-medium uppercase tracking-wider text-muted">
+                  {t.bank.deadline}
+                </dt>
+                <dd className="mt-0.5 font-medium text-red-700">
+                  {formatDeadline(order.expires_at, locale, t)}
+                </dd>
+              </div>
+              {settings?.bank_transfer_instructions && (
+                <div className="sm:col-span-2 border-t border-line pt-3">
+                  <dt className="text-[11px] font-medium uppercase tracking-wider text-muted">
+                    {t.bank.instructions}
+                  </dt>
+                  <dd className="mt-1 text-xs text-ink whitespace-pre-line leading-relaxed">
+                    {settings.bank_transfer_instructions}
+                  </dd>
+                </div>
+              )}
+            </dl>
           </div>
-        )}
-      </div>
+
+          {/* Botón WhatsApp verde */}
+          {whatsappUrl && (
+            <div className="space-y-2 pt-1">
+              <a
+                href={whatsappUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex w-full min-h-[44px] items-center justify-center gap-2 rounded-md bg-emerald-600 px-5 py-3 text-center text-sm font-semibold text-white shadow-xs transition hover:bg-emerald-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600"
+              >
+                <span>{t.whatsapp.button}</span>
+              </a>
+              <p className="text-center text-xs text-muted">
+                {t.whatsapp.notice}
+              </p>
+            </div>
+          )}
+        </div>
+      )}
 
       {/* Resumen de items y totales con GST */}
       <div className="grid gap-6 md:grid-cols-3">
@@ -343,6 +355,20 @@ export default async function OrderPage({
               <span>{t.totals.grandTotal}</span>
               <span className="text-base">{formattedTotal}</span>
             </div>
+            {giftCardTotalCents > 0 && (
+              <>
+                <div className="flex justify-between text-emerald-700 font-medium">
+                  <span>{t.totals.giftCard}</span>
+                  <span>-{formatAud(giftCardTotalCents)}</span>
+                </div>
+                {!isFullyPaidByGiftCard && (
+                  <div className="border-t border-line pt-2 flex justify-between font-semibold text-ink">
+                    <span>{t.totals.totalToTransfer}</span>
+                    <span className="text-base">{formattedTransfer}</span>
+                  </div>
+                )}
+              </>
+            )}
             <p className="text-right text-xs text-muted">
               {format(t.totals.gstIncluded, {
                 gst: formatAud(order.gst_total_cents),

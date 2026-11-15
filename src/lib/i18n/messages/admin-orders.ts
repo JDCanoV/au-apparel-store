@@ -34,6 +34,8 @@ const en = {
       status: "Status",
       expires: "Expires (Sydney)",
       action: "Action",
+      giftCardCovered: "Gift card",
+      toTransfer: "To transfer",
     },
     expiry: {
       expiredSuffix: "(expired)",
@@ -46,6 +48,7 @@ const en = {
       pending: "Pending",
       paid: "Paid",
       cancelled: "Cancelled",
+      paidWithGiftCard: "Paid with gift card",
     },
   },
   detail: {
@@ -71,6 +74,11 @@ const en = {
         title: "Payment Status",
         method: "Method",
         bankTransfer: "Bank transfer (AUD)",
+        giftCard: "Gift card (AUD)",
+        paidWithGiftCard: "Paid with gift card",
+        bankTransferWithGiftCard: "Bank transfer + Gift card (AUD)",
+        giftCardCovered: "Gift card applied",
+        amountToTransfer: "Amount to transfer",
         expiresAt: "Order expires",
         confirmedBox: {
           title: "Payment confirmed",
@@ -95,6 +103,8 @@ const en = {
         shipping: "Shipping ({method})",
         shippingDefault: "Standard",
         grandTotal: "Total (AUD)",
+        giftCard: "Gift card",
+        totalToTransfer: "Total to transfer",
         gstIncluded: "GST included (10%)",
       },
       events: {
@@ -115,6 +125,7 @@ const en = {
     confirm: {
       title: "Confirm bank transfer",
       description: "Marks the payment as completed and permanently commits reserved stock.",
+      amountToConfirm: "Amount to confirm by transfer: {amount}",
       refLabel: "Transfer reference (optional)",
       refPlaceholder: "e.g. TXN-984214, WhatsApp receipt",
       submit: "Confirm payment",
@@ -183,6 +194,8 @@ const es: typeof en = {
       status: "Estado",
       expires: "Vence (Sídney)",
       action: "Acción",
+      giftCardCovered: "Tarjeta de regalo",
+      toTransfer: "A transferir",
     },
     expiry: {
       expiredSuffix: "(vencido)",
@@ -195,6 +208,7 @@ const es: typeof en = {
       pending: "Pendiente",
       paid: "Pagado",
       cancelled: "Cancelado",
+      paidWithGiftCard: "Pagado con tarjeta de regalo",
     },
   },
   detail: {
@@ -220,6 +234,11 @@ const es: typeof en = {
         title: "Estado del Pago",
         method: "Método",
         bankTransfer: "Transferencia bancaria (AUD)",
+        giftCard: "Tarjeta de regalo (AUD)",
+        paidWithGiftCard: "Pagado con tarjeta de regalo",
+        bankTransferWithGiftCard: "Transferencia bancaria + Tarjeta de regalo (AUD)",
+        giftCardCovered: "Tarjeta de regalo aplicada",
+        amountToTransfer: "Monto a transferir",
         expiresAt: "Vencimiento del pedido",
         confirmedBox: {
           title: "Pago confirmado",
@@ -244,6 +263,8 @@ const es: typeof en = {
         shipping: "Envío ({method})",
         shippingDefault: "Estándar",
         grandTotal: "Total (AUD)",
+        giftCard: "Tarjeta de regalo",
+        totalToTransfer: "Total a transferir",
         gstIncluded: "GST incluido (10%)",
       },
       events: {
@@ -264,6 +285,7 @@ const es: typeof en = {
     confirm: {
       title: "Confirmar pago por transferencia",
       description: "Registra el pago como completado y descuenta definitivamente las unidades del stock físico.",
+      amountToConfirm: "Monto a confirmar por transferencia: {amount}",
       refLabel: "Referencia de transferencia (opcional)",
       refPlaceholder: "Ej: TXN-984214, Comprobante WhatsApp",
       submit: "Confirmar pago",

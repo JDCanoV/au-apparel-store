@@ -189,9 +189,20 @@ export default async function AdminPage() {
                       >
                         {orderRef}
                       </Link>
-                      <span className="text-sm font-semibold text-ink">
-                        {formatAud(order.grandTotalCents)}
-                      </span>
+                      <div className="text-right">
+                        <span className="text-sm font-semibold text-ink">
+                          {formatAud(
+                            order.giftCardTotalCents > 0
+                              ? order.toTransferCents
+                              : order.grandTotalCents,
+                          )}
+                        </span>
+                        {order.giftCardTotalCents > 0 && (
+                          <span className="block text-[11px] text-muted">
+                            ({formatAud(order.grandTotalCents)})
+                          </span>
+                        )}
+                      </div>
                     </div>
 
                     <div className="text-xs space-y-0.5">
@@ -268,7 +279,18 @@ export default async function AdminPage() {
                           )}
                         </td>
                         <td className="whitespace-nowrap px-4 py-3 font-medium text-ink">
-                          {formatAud(order.grandTotalCents)}
+                          <div>
+                            {formatAud(
+                              order.giftCardTotalCents > 0
+                                ? order.toTransferCents
+                                : order.grandTotalCents,
+                            )}
+                          </div>
+                          {order.giftCardTotalCents > 0 && (
+                            <div className="text-xs text-muted font-normal">
+                              ({formatAud(order.grandTotalCents)})
+                            </div>
+                          )}
                         </td>
                         <td className="whitespace-nowrap px-4 py-3 text-xs text-muted">
                           {timeInfo}
