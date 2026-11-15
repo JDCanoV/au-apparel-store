@@ -87,7 +87,7 @@ export async function ProductCard({ product, rates, t }: ProductCardProps) {
               {priceLabel}
             </span>
             {onSale && (
-              <span className="text-[11px] text-muted/60 line-through">
+              <span className="text-[11px] text-subtle line-through">
                 {formatAud(compareAtPrice!)}
               </span>
             )}
