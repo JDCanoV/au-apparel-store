@@ -13,6 +13,7 @@ import {
   expireOrder,
   expireOverdueOrders,
   getProductVariant,
+  issueGiftCardForE2E,
   pickVariantWithStock,
   readOrderRef,
   readStock,
@@ -184,4 +185,116 @@ test("language switcher updates home hero copy from ES to EN", async ({ context,
   await expect(
     page.getByRole("heading", { name: homeMessages.en.hero.title }),
   ).toBeVisible();
+});
+
+test("pedido cubierto 100% con tarjeta de regalo queda pagado", async ({ page }) => {
+  const variant = await pickVariantWithStock();
+  const before = await readStock(variant.id);
+
+  // Emitir tarjeta de regalo con saldo suficiente ($100 = 10000 cents)
+  const card = await issueGiftCardForE2E(10000);
+
+  // Agregar al carrito
+  await page.goto(`/shop/${variant.product_slug}`);
+  await page.getByRole("radio", { name: variant.title, exact: true }).click();
+  await page.getByRole("button", { name: productMessages.en.purchase.addToCart }).click();
+  await expect(page.getByText(productMessages.en.purchase.added)).toBeVisible();
+
+  // Ir a checkout y completar datos
+  await page.goto("/cart");
+  await page.getByLabel(checkoutMessages.en.fields.customerName, { exact: true }).fill("Gift Card Buyer");
+  await page.getByLabel(checkoutMessages.en.fields.email, { exact: true }).fill("giftbuyer@example.com.au");
+  await page.getByLabel(checkoutMessages.en.fields.whatsapp, { exact: true }).fill("+61412345678");
+  await page.getByLabel(checkoutMessages.en.fields.firstName, { exact: true }).fill("Gift");
+  await page.getByLabel(checkoutMessages.en.fields.lastName, { exact: true }).fill("Buyer");
+  await page.getByLabel(checkoutMessages.en.fields.country, { exact: true }).selectOption("AU");
+  await page.getByLabel(checkoutMessages.en.fields.addressLine1, { exact: true }).fill("123 George St");
+  await page.getByLabel(checkoutMessages.en.fields.suburb, { exact: true }).fill("Sydney");
+  await page.getByLabel(checkoutMessages.en.fields.state, { exact: true }).fill("NSW");
+  await page.getByLabel(checkoutMessages.en.fields.postcode, { exact: true }).fill("2000");
+
+  // Aplicar tarjeta de regalo
+  await page.getByLabel(checkoutMessages.en.fields.giftCard, { exact: true }).fill(card.code);
+  await page.getByRole("button", { name: checkoutMessages.en.giftCard.apply, exact: true }).click();
+  await expect(page.getByText(checkoutMessages.en.giftCard.applied)).toBeVisible();
+
+  // El botón final dice "Pay with gift card" y no se muestran instrucciones de transferencia
+  const submitButton = page.getByRole("button", {
+    name: checkoutMessages.en.submit.idleGiftCard,
+    exact: true,
+  });
+  await expect(submitButton).toBeVisible();
+  await expect(page.getByText(checkoutMessages.en.submit.notice)).not.toBeVisible();
+
+  await submitButton.click();
+
+  // Redirige a /order/[id]
+  await page.waitForURL(/\/order\/[0-9a-f-]{36}$/);
+  const id = page.url().split("/").pop()!;
+  const ref = await readOrderRef(id);
+
+  const orderHeading = format(orderMessages.en.title, { orderRef: ref });
+  await expect(page.getByRole("heading", { name: orderHeading })).toBeVisible();
+
+  // Estado pagado y sin datos bancarios
+  await expect(page.getByText(orderMessages.en.status.paid, { exact: true })).toBeVisible();
+  await expect(page.getByText(orderMessages.en.bank.title)).not.toBeVisible();
+
+  // Stock comprometido directamente: reserved igual, on_hand decrementado en 1
+  expect(await readStock(variant.id)).toEqual({
+    stock_on_hand: before.stock_on_hand - 1,
+    stock_reserved: before.stock_reserved,
+  });
+});
+
+test("pedido parcial con tarjeta de regalo muestra Total a transferir", async ({ page }) => {
+  const variant = await pickVariantWithStock();
+
+  // Emitir tarjeta de $25 (2500 cents)
+  const card = await issueGiftCardForE2E(2500);
+
+  // Agregar al carrito
+  await page.goto(`/shop/${variant.product_slug}`);
+  await page.getByRole("radio", { name: variant.title, exact: true }).click();
+  await page.getByRole("button", { name: productMessages.en.purchase.addToCart }).click();
+  await expect(page.getByText(productMessages.en.purchase.added)).toBeVisible();
+
+  // Ir a checkout y completar datos
+  await page.goto("/cart");
+  await page.getByLabel(checkoutMessages.en.fields.customerName, { exact: true }).fill("Partial Buyer");
+  await page.getByLabel(checkoutMessages.en.fields.email, { exact: true }).fill("partial@example.com.au");
+  await page.getByLabel(checkoutMessages.en.fields.whatsapp, { exact: true }).fill("+61412345678");
+  await page.getByLabel(checkoutMessages.en.fields.firstName, { exact: true }).fill("Partial");
+  await page.getByLabel(checkoutMessages.en.fields.lastName, { exact: true }).fill("Buyer");
+  await page.getByLabel(checkoutMessages.en.fields.country, { exact: true }).selectOption("AU");
+  await page.getByLabel(checkoutMessages.en.fields.addressLine1, { exact: true }).fill("123 George St");
+  await page.getByLabel(checkoutMessages.en.fields.suburb, { exact: true }).fill("Sydney");
+  await page.getByLabel(checkoutMessages.en.fields.state, { exact: true }).fill("NSW");
+  await page.getByLabel(checkoutMessages.en.fields.postcode, { exact: true }).fill("2000");
+
+  // Aplicar tarjeta de regalo
+  await page.getByLabel(checkoutMessages.en.fields.giftCard, { exact: true }).fill(card.code);
+  await page.getByRole("button", { name: checkoutMessages.en.giftCard.apply, exact: true }).click();
+  await expect(page.getByText(checkoutMessages.en.giftCard.applied)).toBeVisible();
+
+  // En el resumen de checkout muestra Total to transfer
+  await expect(page.getByText(checkoutMessages.en.summary.totalToTransfer)).toBeVisible();
+
+  // Confirmar pedido por transferencia
+  await page.getByRole("button", { name: checkoutMessages.en.submit.idle, exact: true }).click();
+
+  // Redirige a /order/[id]
+  await page.waitForURL(/\/order\/[0-9a-f-]{36}$/);
+  const id = page.url().split("/").pop()!;
+  const ref = await readOrderRef(id);
+
+  const orderHeading = format(orderMessages.en.title, { orderRef: ref });
+  await expect(page.getByRole("heading", { name: orderHeading })).toBeVisible();
+
+  // Verifica "Gift card" y "Total to transfer" en la página del pedido
+  await expect(page.getByText(orderMessages.en.totals.giftCard)).toBeVisible();
+  await expect(page.getByText(orderMessages.en.totals.totalToTransfer)).toBeVisible();
+
+  // Las instrucciones bancarias están visibles para la parte restante
+  await expect(page.getByText(orderMessages.en.bank.title)).toBeVisible();
 });

@@ -79,3 +79,30 @@ export async function expireOrder(orderId: string): Promise<void> {
 export async function expireOverdueOrders(): Promise<void> {
   await sql`select expire_unpaid_orders()`;
 }
+
+export interface IssuedGiftCard {
+  id: string;
+  code: string;
+  amount_cents: number;
+}
+
+/** Issues a gift card via SQL issue_gift_card function (never raw insert). */
+export async function issueGiftCardForE2E(amountCents: number): Promise<IssuedGiftCard> {
+  const alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+  const part = () =>
+    Array.from({ length: 4 }, () => alphabet[Math.floor(Math.random() * alphabet.length)]).join("");
+  const code = `${part()}-${part()}-${part()}-${part()}`;
+
+  const [row] = await sql<{ id: string }[]>`
+    select issue_gift_card(
+      ${code}::text,
+      ${amountCents}::integer
+    ) as id
+  `;
+
+  return {
+    id: row.id,
+    code,
+    amount_cents: amountCents,
+  };
+}
