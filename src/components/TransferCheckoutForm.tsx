@@ -4,6 +4,7 @@ import { useActionState, useId, useMemo, useState } from "react";
 import { useFormStatus } from "react-dom";
 
 import {
+  checkGiftCardAction,
   placeTransferOrder,
   type TransferCheckoutState,
 } from "@/actions/transfer-checkout";
@@ -53,9 +54,11 @@ const COMMON_COUNTRY_CODES = [
 function SubmitButton({
   isPending,
   t,
+  isFullGiftCard,
 }: {
   isPending: boolean;
   t: CheckoutMessages;
+  isFullGiftCard: boolean;
 }) {
   const { pending } = useFormStatus();
   const disabled = isPending || pending;
@@ -64,9 +67,13 @@ function SubmitButton({
     <button
       type="submit"
       disabled={disabled}
-      className="w-full rounded-md bg-brand py-3 px-4 text-sm font-medium text-white transition hover:bg-brand-hover disabled:cursor-not-allowed disabled:opacity-50"
+      className="w-full rounded-md bg-brand py-3 px-4 text-sm font-medium text-white transition hover:bg-brand-hover disabled:cursor-not-allowed disabled:opacity-50 min-h-[44px]"
     >
-      {disabled ? t.submit.pending : t.submit.idle}
+      {disabled
+        ? t.submit.pending
+        : isFullGiftCard
+          ? t.submit.idleGiftCard
+          : t.submit.idle}
     </button>
   );
 }
@@ -88,6 +95,14 @@ export function TransferCheckoutForm({
 
   const [country, setCountry] = useState("AU");
   const [shippingMethod, setShippingMethod] = useState<ShippingMethod>("standard");
+
+  const [giftCardInput, setGiftCardInput] = useState("");
+  const [appliedGiftCard, setAppliedGiftCard] = useState<{
+    code: string;
+    balanceCents: number;
+  } | null>(null);
+  const [giftCardError, setGiftCardError] = useState<string | null>(null);
+  const [isCheckingCard, setIsCheckingCard] = useState(false);
 
   const [formValues, setFormValues] = useState({
     customer_name: "",
@@ -130,6 +145,43 @@ export function TransferCheckoutForm({
       shippingConfig,
     );
   }, [subtotalCents, effectiveShippingMethod, shippingConfig]);
+
+  const appliedGiftCardAmount = appliedGiftCard
+    ? Math.min(appliedGiftCard.balanceCents, totals.grandTotalCents)
+    : 0;
+
+  const remainingTransferAmount = Math.max(
+    0,
+    totals.grandTotalCents - appliedGiftCardAmount,
+  );
+
+  const isFullGiftCard =
+    appliedGiftCard !== null && appliedGiftCardAmount === totals.grandTotalCents;
+
+  const handleApplyGiftCard = async () => {
+    if (!giftCardInput.trim()) return;
+    setGiftCardError(null);
+    setIsCheckingCard(true);
+    try {
+      const res = await checkGiftCardAction(giftCardInput.trim());
+      if (res.success) {
+        setAppliedGiftCard({ code: res.code, balanceCents: res.balanceCents });
+        setGiftCardError(null);
+      } else {
+        setGiftCardError(res.error);
+      }
+    } catch {
+      setGiftCardError(t.giftCard.invalidOrEmpty);
+    } finally {
+      setIsCheckingCard(false);
+    }
+  };
+
+  const handleRemoveGiftCard = () => {
+    setAppliedGiftCard(null);
+    setGiftCardError(null);
+    setGiftCardInput("");
+  };
 
   const handleCountryChange = (e: React.ChangeEvent<HTMLSelectElement>) => {
     const newCountry = e.target.value;
@@ -183,6 +235,19 @@ export function TransferCheckoutForm({
             </span>
           </div>
 
+          {appliedGiftCard && (
+            <>
+              <div className="flex justify-between text-emerald-700 font-medium">
+                <span>{t.summary.giftCard}</span>
+                <span>-{formatAud(appliedGiftCardAmount)}</span>
+              </div>
+              <div className="border-t border-line pt-2 flex justify-between font-semibold text-ink text-base">
+                <span>{t.summary.totalToTransfer}</span>
+                <span>{formatAud(remainingTransferAmount)}</span>
+              </div>
+            </>
+          )}
+
           <p className="text-right text-xs text-muted">
             {format(t.summary.gstIncluded, {
               gst: formatAud(totals.gstTotalCents),
@@ -200,6 +265,11 @@ export function TransferCheckoutForm({
         className="space-y-6 rounded-lg border border-line bg-white p-5 sm:p-6 text-sm shadow-xs"
         noValidate
       >
+        <input
+          type="hidden"
+          name="gift_card_code"
+          value={appliedGiftCard?.code ?? ""}
+        />
         {state?.error && (
           <div
             role="alert"
@@ -726,12 +796,91 @@ export function TransferCheckoutForm({
           </p>
         </fieldset>
 
+        {/* Sección: Tarjeta de regalo (opcional) */}
+        <div className="space-y-3 pt-2">
+          <div className="border-b border-line pb-2 flex items-center justify-between">
+            <h3 className="text-xs font-semibold uppercase tracking-widest text-ink">
+              {t.fields.giftCard}
+            </h3>
+            {appliedGiftCard && (
+              <span className="text-xs font-medium text-emerald-700">
+                {t.giftCard.applied}
+              </span>
+            )}
+          </div>
+
+          {!appliedGiftCard ? (
+            <div className="space-y-2">
+              <div className="flex gap-2">
+                <input
+                  id={`${formUid}-gift_card`}
+                  type="text"
+                  value={giftCardInput}
+                  onChange={(e) => {
+                    setGiftCardInput(e.target.value);
+                    if (giftCardError) setGiftCardError(null);
+                  }}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") {
+                      e.preventDefault();
+                      handleApplyGiftCard();
+                    }
+                  }}
+                  placeholder={t.fields.giftCardPlaceholder}
+                  aria-label={t.fields.giftCard}
+                  className="flex-1 rounded-md border border-line py-2.5 px-3.5 text-sm uppercase font-mono text-ink placeholder:text-muted/60 transition focus:outline-none focus:ring-1 focus:ring-brand min-h-[44px]"
+                />
+                <button
+                  type="button"
+                  onClick={handleApplyGiftCard}
+                  disabled={isCheckingCard || !giftCardInput.trim()}
+                  className="rounded-md border border-brand bg-white px-4 py-2.5 text-sm font-medium text-brand hover:bg-brand/5 focus:outline-none focus:ring-1 focus:ring-brand disabled:cursor-not-allowed disabled:opacity-50 min-h-[44px] transition shrink-0"
+                >
+                  {isCheckingCard ? t.giftCard.applying : t.giftCard.apply}
+                </button>
+              </div>
+
+              {(giftCardError || state?.fieldErrors?.gift_card_code) && (
+                <p className="text-xs font-medium text-red-600" role="alert">
+                  {giftCardError || state?.fieldErrors?.gift_card_code}
+                </p>
+              )}
+            </div>
+          ) : (
+            <div className="flex items-center justify-between rounded-md border border-emerald-200 bg-emerald-50/50 p-3 text-sm">
+              <div>
+                <span className="font-mono font-semibold text-emerald-900">
+                  {appliedGiftCard.code}
+                </span>
+                <p className="text-xs text-emerald-700 mt-0.5">
+                  {format(t.giftCard.balance, {
+                    amount: formatAud(appliedGiftCard.balanceCents),
+                  })}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={handleRemoveGiftCard}
+                className="text-xs font-medium text-red-600 hover:text-red-700 underline min-h-[44px] px-2 flex items-center"
+              >
+                {t.giftCard.remove}
+              </button>
+            </div>
+          )}
+        </div>
+
         {/* Botón de confirmación */}
         <div className="pt-2 space-y-3">
-          <SubmitButton isPending={isPending} t={t} />
-          <p className="text-xs text-muted text-center leading-relaxed">
-            {t.submit.notice}
-          </p>
+          <SubmitButton
+            isPending={isPending}
+            t={t}
+            isFullGiftCard={isFullGiftCard}
+          />
+          {!isFullGiftCard && (
+            <p className="text-xs text-muted text-center leading-relaxed">
+              {t.submit.notice}
+            </p>
+          )}
         </div>
       </form>
     </div>

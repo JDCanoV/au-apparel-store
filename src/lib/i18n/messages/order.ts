@@ -49,6 +49,8 @@ const en = {
     express: "Express",
     free: "Free",
     grandTotal: "Total (AUD)",
+    giftCard: "Gift card",
+    totalToTransfer: "Total to transfer",
     gstIncluded: "Includes {gst} of GST (10%)",
   },
   shippingAddress: {
@@ -79,7 +81,7 @@ const es: typeof en = {
   bank: {
     title: "Datos para la transferencia bancaria (AUD)",
     subtitle:
-      "Por favor realizá la transferencia antes de la fecha límite para confirmar tu pedido. El stock quedará reservado hasta entonces.",
+      "Por favor realiza la transferencia antes de la fecha límite para confirmar tu pedido. El stock quedará reservado hasta entonces.",
     requiredReference: "Referencia obligatoria",
     requiredReferenceNotice:
       "Es indispensable incluir esta referencia en la transferencia para asociar tu pago.",
@@ -116,6 +118,8 @@ const es: typeof en = {
     express: "Express",
     free: "Gratis",
     grandTotal: "Total (AUD)",
+    giftCard: "Tarjeta de regalo",
+    totalToTransfer: "Total a transferir",
     gstIncluded: "Incluye {gst} de GST (10%)",
   },
   shippingAddress: {

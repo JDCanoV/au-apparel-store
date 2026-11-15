@@ -32,6 +32,16 @@ const en = {
     postcode: "Postcode",
     postcodePlaceholder: "2000",
     postcodeHelp: "4 digits for Australia",
+    giftCard: "Gift card",
+    giftCardPlaceholder: "XXXX-XXXX-XXXX-XXXX",
+  },
+  giftCard: {
+    apply: "Apply",
+    applying: "Applying...",
+    remove: "Remove",
+    applied: "Gift card applied",
+    invalidOrEmpty: "The code is invalid or the card has no balance",
+    balance: "Available: {amount}",
   },
   shipping: {
     standard: "Standard (2-6 business days)",
@@ -47,12 +57,15 @@ const en = {
     subtotal: "Subtotal",
     shipping: "Estimated shipping",
     total: "Estimated total",
+    giftCard: "Gift card",
+    totalToTransfer: "Total to transfer",
     free: "Free",
     gstIncluded: "Includes {gst} of GST (10%)",
     approximateReference: "Approximate reference. Charged in AUD.",
   },
   submit: {
     idle: "Confirm order with bank transfer",
+    idleGiftCard: "Pay with gift card",
     pending: "Confirming order...",
     notice:
       "Upon placing your order, stock is reserved for 24 hours. You will receive bank transfer details to complete payment in AUD.",
@@ -132,6 +145,16 @@ const es: typeof en = {
     postcode: "Código postal",
     postcodePlaceholder: "2000",
     postcodeHelp: "4 dígitos para Australia",
+    giftCard: "Tarjeta de regalo",
+    giftCardPlaceholder: "XXXX-XXXX-XXXX-XXXX",
+  },
+  giftCard: {
+    apply: "Aplicar",
+    applying: "Aplicando...",
+    remove: "Quitar",
+    applied: "Tarjeta de regalo aplicada",
+    invalidOrEmpty: "El código no es válido o la tarjeta no tiene saldo",
+    balance: "Disponible: {amount}",
   },
   shipping: {
     standard: "Standard (2-6 días hábiles)",
@@ -147,12 +170,15 @@ const es: typeof en = {
     subtotal: "Subtotal",
     shipping: "Envío estimado",
     total: "Total estimado",
+    giftCard: "Tarjeta de regalo",
+    totalToTransfer: "Total a transferir",
     free: "Gratis",
     gstIncluded: "Incluye {gst} de GST (10%)",
     approximateReference: "Referencia aproximada. Se cobra en AUD.",
   },
   submit: {
     idle: "Confirmar pedido por transferencia",
+    idleGiftCard: "Pagar con tarjeta de regalo",
     pending: "Confirmando pedido...",
     notice:
       "Al confirmar el pedido reservamos el stock por 24 horas y te mostramos los datos bancarios para realizar la transferencia en AUD.",
@@ -173,30 +199,30 @@ const es: typeof en = {
     MX: "México",
   },
   validation: {
-    customerNameRequired: "Ingresá tu nombre completo",
-    emailInvalid: "Ingresá un email válido",
+    customerNameRequired: "Ingresa tu nombre completo",
+    emailInvalid: "Ingresa un email válido",
     whatsappInvalid:
-      "Ingresá un número de WhatsApp válido en formato E.164 (ej: +61412345678)",
+      "Ingresa un número de WhatsApp válido en formato E.164 (ej: +61412345678)",
     countryIsoInvalid: "El código de país debe ser ISO-2",
-    firstNameRequired: "Ingresá tu nombre",
-    lastNameRequired: "Ingresá tu apellido",
-    line1Required: "Ingresá la dirección",
-    shippingMethodInvalid: "Seleccioná un método de envío válido",
-    suburbOrCityRequired: "Ingresá tu suburbio o ciudad",
+    firstNameRequired: "Ingresa tu nombre",
+    lastNameRequired: "Ingresa tu apellido",
+    line1Required: "Ingresa la dirección",
+    shippingMethodInvalid: "Selecciona un método de envío válido",
+    suburbOrCityRequired: "Ingresa tu suburbio o ciudad",
     stateAuRequired:
       "El estado para Australia es obligatorio y debe ser uno de: {states}",
     postcodeAuRequired:
       "El código postal para Australia es obligatorio y debe tener 4 dígitos",
   },
   errors: {
-    formInvalid: "Por favor revisá los datos ingresados en el formulario.",
+    formInvalid: "Por favor revisa los datos ingresados en el formulario.",
     emptyCart: "Tu carrito está vacío.",
     stockUnavailable:
       "Sin stock suficiente de {product} ({variant}). Disponible: {count}.",
     noShippingCoverage: "No hay cobertura de envío para el país seleccionado.",
     expressNotAvailable: "El envío Express no está disponible para este destino.",
     stockInsufficient:
-      "Sin stock suficiente para completar la compra. Actualizá el carrito e intentá de nuevo.",
+      "Sin stock suficiente para completar la compra. Actualiza el carrito e intenta de nuevo.",
   },
 };
 

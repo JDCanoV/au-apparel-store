@@ -41,7 +41,18 @@ function formatSydneyDateTime(date: Date | null | string, locale: Locale) {
   }).format(new Date(date));
 }
 
-function renderStatusBadge(status: string, t: AdminOrdersMessages["orders"]) {
+function renderStatusBadge(
+  status: string,
+  paymentMethod: string,
+  t: AdminOrdersMessages["orders"],
+) {
+  if (paymentMethod === "gift_card") {
+    return (
+      <span className="inline-flex items-center rounded-full bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-800 border border-emerald-300">
+        {t.badges.paidWithGiftCard}
+      </span>
+    );
+  }
   switch (status) {
     case "pending":
       return (
@@ -122,6 +133,9 @@ export default async function AdminOrderDetailPage({
     .where(eq(payments.order_id, order.id));
 
   const orderRef = order.order_ref ?? order.id.slice(0, 8);
+  const grandTotalCents = Number(order.grand_total_cents);
+  const giftCardTotalCents = Number(order.gift_card_total_cents ?? 0);
+  const toTransferCents = Math.max(0, grandTotalCents - giftCardTotalCents);
 
   let whatsAppUrl: string | null = null;
   if (order.phone) {
@@ -156,7 +170,7 @@ export default async function AdminOrderDetailPage({
             <h1 className="text-2xl font-display font-medium text-ink">
               {format(t.title, { orderRef })}
             </h1>
-            {renderStatusBadge(order.payment_status, ordersT)}
+            {renderStatusBadge(order.payment_status, order.payment_method, ordersT)}
           </div>
           <p className="mt-1 text-xs text-muted">
             {format(t.placedAt, {
@@ -176,7 +190,11 @@ export default async function AdminOrderDetailPage({
       {/* Action forms if pending */}
       {order.payment_status === "pending" && (
         <section aria-label={allMessages.actions.confirm.title}>
-          <OrderActions orderId={order.id} t={allMessages.actions} />
+          <OrderActions
+            orderId={order.id}
+            t={allMessages.actions}
+            toTransferCents={toTransferCents}
+          />
         </section>
       )}
 
@@ -268,6 +286,22 @@ export default async function AdminOrderDetailPage({
                   <span>{t.sections.items.grandTotal}</span>
                   <span>{formatAud(order.grand_total_cents)}</span>
                 </div>
+                {giftCardTotalCents > 0 && (
+                  <>
+                    <div className="flex justify-between text-emerald-600">
+                      <span>{t.sections.items.giftCard}</span>
+                      <span className="font-medium">
+                        -{formatAud(giftCardTotalCents)}
+                      </span>
+                    </div>
+                    {order.payment_method !== "gift_card" && (
+                      <div className="border-t border-line pt-2 flex justify-between font-bold text-ink">
+                        <span>{t.sections.items.totalToTransfer}</span>
+                        <span>{formatAud(toTransferCents)}</span>
+                      </div>
+                    )}
+                  </>
+                )}
                 <div className="flex justify-between text-xs text-muted">
                   <span>{t.sections.items.gstIncluded}</span>
                   <span>{formatAud(order.gst_total_cents)}</span>
@@ -438,11 +472,37 @@ export default async function AdminOrderDetailPage({
               <div>
                 <dt className="text-xs text-muted">{t.sections.payment.method}</dt>
                 <dd className="font-medium text-ink mt-0.5">
-                  {order.payment_method === "bank_transfer"
-                    ? t.sections.payment.bankTransfer
-                    : order.payment_method}
+                  {order.payment_method === "gift_card"
+                    ? t.sections.payment.paidWithGiftCard
+                    : giftCardTotalCents > 0
+                      ? t.sections.payment.bankTransferWithGiftCard
+                      : order.payment_method === "bank_transfer"
+                        ? t.sections.payment.bankTransfer
+                        : order.payment_method}
                 </dd>
               </div>
+              {giftCardTotalCents > 0 && (
+                <>
+                  <div>
+                    <dt className="text-xs text-muted">
+                      {t.sections.payment.giftCardCovered}
+                    </dt>
+                    <dd className="font-medium text-emerald-700 mt-0.5">
+                      {formatAud(giftCardTotalCents)}
+                    </dd>
+                  </div>
+                  {order.payment_method !== "gift_card" && (
+                    <div>
+                      <dt className="text-xs text-muted">
+                        {t.sections.payment.amountToTransfer}
+                      </dt>
+                      <dd className="font-semibold text-brand mt-0.5">
+                        {formatAud(toTransferCents)}
+                      </dd>
+                    </div>
+                  )}
+                </>
+              )}
               <div>
                 <dt className="text-xs text-muted">{t.sections.payment.expiresAt}</dt>
                 <dd className="font-mono text-xs text-ink mt-0.5">
