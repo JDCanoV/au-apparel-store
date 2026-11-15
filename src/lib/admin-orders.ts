@@ -8,9 +8,36 @@ import {
   stockReservations,
 } from "./db/schema";
 import type * as schema from "./db/schema";
+import { captureGiftCardHold, releaseGiftCardHold } from "./gift-cards";
 
 export type AdminOrdersDb = PostgresJsDatabase<typeof schema>;
 export type AdminOrdersTx = Parameters<Parameters<AdminOrdersDb["transaction"]>[0]>[0];
+
+/**
+ * Confirma el stock reservado para un pedido ejecutando commit_stock
+ * sobre todas las reservas activas asociadas.
+ */
+export async function commitOrderStock(
+  tx: AdminOrdersTx,
+  orderId: string,
+  note = "Pago confirmado",
+): Promise<void> {
+  const activeReservations = await tx
+    .select()
+    .from(stockReservations)
+    .where(
+      and(
+        eq(stockReservations.order_id, orderId),
+        eq(stockReservations.status, "active"),
+      ),
+    );
+
+  for (const reservation of activeReservations) {
+    await tx.execute(
+      sql`select commit_stock(${reservation.id}::uuid, ${note})`,
+    );
+  }
+}
 
 export type AdminOrderErrorCode =
   | "order_not_found"
@@ -77,21 +104,8 @@ export async function confirmBankTransfer(
       );
     }
 
-    const activeReservations = await tx
-      .select()
-      .from(stockReservations)
-      .where(
-        and(
-          eq(stockReservations.order_id, order.id),
-          eq(stockReservations.status, "active"),
-        ),
-      );
-
-    for (const reservation of activeReservations) {
-      await tx.execute(
-        sql`select commit_stock(${reservation.id}::uuid, 'Transferencia confirmada por admin')`,
-      );
-    }
+    await commitOrderStock(tx, order.id, "Transferencia confirmada por admin");
+    await captureGiftCardHold(tx, order.id);
 
     const ref = transferReference?.trim() || null;
 
@@ -191,6 +205,8 @@ export async function cancelOrder(
         sql`select release_stock(${reservation.id}::uuid, 'released')`,
       );
     }
+
+    await releaseGiftCardHold(tx, order.id);
 
     await tx
       .update(payments)

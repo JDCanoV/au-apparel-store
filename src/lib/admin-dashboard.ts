@@ -11,6 +11,8 @@ export interface PendingOrderItem {
   customerName: string | null;
   email: string;
   grandTotalCents: number;
+  giftCardTotalCents: number;
+  toTransferCents: number;
   createdAt: Date;
   placedAt: Date | null;
   expiresAt: Date | null;
@@ -56,6 +58,7 @@ export async function getPendingOrders(
       customerName: orders.customer_name,
       email: orders.email,
       grandTotalCents: orders.grand_total_cents,
+      giftCardTotalCents: orders.gift_card_total_cents,
       createdAt: orders.created_at,
       placedAt: orders.placed_at,
       expiresAt: orders.expires_at,
@@ -65,17 +68,23 @@ export async function getPendingOrders(
     .orderBy(asc(orders.created_at))
     .limit(limit);
 
-  return rows.map((r) => ({
-    id: r.id,
-    orderNumber: Number(r.orderNumber),
-    orderRef: r.orderRef,
-    customerName: r.customerName,
-    email: r.email,
-    grandTotalCents: Number(r.grandTotalCents),
-    createdAt: r.createdAt,
-    placedAt: r.placedAt,
-    expiresAt: r.expiresAt,
-  }));
+  return rows.map((r) => {
+    const grandTotalCents = Number(r.grandTotalCents);
+    const giftCardTotalCents = Number(r.giftCardTotalCents ?? 0);
+    return {
+      id: r.id,
+      orderNumber: Number(r.orderNumber),
+      orderRef: r.orderRef,
+      customerName: r.customerName,
+      email: r.email,
+      grandTotalCents,
+      giftCardTotalCents,
+      toTransferCents: Math.max(0, grandTotalCents - giftCardTotalCents),
+      createdAt: r.createdAt,
+      placedAt: r.placedAt,
+      expiresAt: r.expiresAt,
+    };
+  });
 }
 
 /**

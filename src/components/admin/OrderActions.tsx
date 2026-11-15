@@ -7,14 +7,17 @@ import {
   confirmPaymentAction,
   type AdminOrderActionState,
 } from "@/actions/admin-orders";
+import { format } from "@/lib/i18n/format";
 import type { AdminOrdersMessages } from "@/lib/i18n/messages/admin-orders";
+import { formatAud } from "@/lib/money";
 
 interface OrderActionsProps {
   orderId: string;
   t: AdminOrdersMessages["actions"];
+  toTransferCents?: number;
 }
 
-export function OrderActions({ orderId, t }: OrderActionsProps) {
+export function OrderActions({ orderId, t, toTransferCents }: OrderActionsProps) {
   const [confirmState, confirmFormAction, confirmPending] = useActionState<
     AdminOrderActionState,
     FormData
@@ -42,6 +45,14 @@ export function OrderActions({ orderId, t }: OrderActionsProps) {
         <p className="mt-1 text-xs text-muted">
           {t.confirm.description}
         </p>
+
+        {toTransferCents !== undefined && toTransferCents > 0 && (
+          <p className="mt-2 text-xs font-semibold text-brand">
+            {format(t.confirm.amountToConfirm, {
+              amount: formatAud(toTransferCents),
+            })}
+          </p>
+        )}
 
         {confirmState?.error && (
           <div
