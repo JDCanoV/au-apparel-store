@@ -636,11 +636,11 @@ export const payments = pgTable(
     index("payments_order_idx").on(t.order_id),
     check(
       "payments_provider_check",
-      sql`${t.provider} in ('stripe','bank_transfer','other')`,
+      sql`${t.provider} in ('stripe','bank_transfer','other','gift_card')`,
     ),
     check(
       "payments_method_check",
-      sql`${t.method} in ('card','afterpay_clearpay','zip','link','bank_transfer','other')`,
+      sql`${t.method} in ('card','afterpay_clearpay','zip','link','bank_transfer','other','gift_card')`,
     ),
   ],
 );
