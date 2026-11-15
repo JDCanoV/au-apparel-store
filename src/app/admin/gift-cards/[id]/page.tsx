@@ -6,9 +6,11 @@ import {
   CopyCodeButton,
   GiftCardStatusBadge,
   VoidGiftCardForm,
+} from "@/components/admin/GiftCardComponents";
+import {
   formatSydneyDate,
   formatSydneyDateTime,
-} from "@/components/admin/GiftCardComponents";
+} from "@/lib/gift-card-display";
 import { requireAdmin } from "@/lib/auth/admin";
 import { getDb } from "@/lib/db";
 import {

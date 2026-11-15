@@ -7,7 +7,7 @@ import {
 import {
   getGiftCardDisplayStatus,
   maskGiftCardCode,
-} from "../src/components/admin/GiftCardComponents";
+} from "../src/lib/gift-card-display";
 import { GIFT_CARD_AMOUNTS_CENTS } from "../src/lib/gift-cards";
 import { format } from "../src/lib/i18n/format";
 import { adminGiftCardsMessages } from "../src/lib/i18n/messages/admin-gift-cards";
