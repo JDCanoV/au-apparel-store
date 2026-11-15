@@ -4,12 +4,7 @@ import { drizzle } from "drizzle-orm/postgres-js";
 import { eq } from "drizzle-orm";
 
 import * as schema from "../../src/lib/db/schema";
-import {
-  createFullProduct,
-  buildCandidateSku,
-  generateBaseSkuPrefix,
-  normalizeSize,
-} from "../../src/lib/admin-product-new";
+import { createFullProduct } from "../../src/lib/admin-product-new";
 import { CatalogError } from "../../src/lib/admin-catalog";
 
 const url = process.env.TEST_DATABASE_URL ?? process.env.DATABASE_URL;
