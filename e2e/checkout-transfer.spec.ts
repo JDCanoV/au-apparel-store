@@ -1,6 +1,9 @@
 import { expect, test, type Page } from "@playwright/test";
 
+import { adminCatalogMessages } from "../src/lib/i18n/messages/admin-catalog";
+import { adminNavMessages } from "../src/lib/i18n/messages/admin-nav";
 import { adminOrdersMessages } from "../src/lib/i18n/messages/admin-orders";
+import { adminProductNewMessages } from "../src/lib/i18n/messages/admin-product-new";
 import { checkoutMessages } from "../src/lib/i18n/messages/checkout";
 import { homeMessages } from "../src/lib/i18n/messages/home";
 import { orderMessages } from "../src/lib/i18n/messages/order";
@@ -9,6 +12,7 @@ import { format } from "../src/lib/i18n/format";
 import {
   expireOrder,
   expireOverdueOrders,
+  getProductVariant,
   pickVariantWithStock,
   readOrderRef,
   readStock,
@@ -37,7 +41,7 @@ async function placeTransferOrder(
   variant: TrackedVariant,
 ): Promise<{ id: string; ref: string }> {
   await page.goto(`/shop/${variant.product_slug}`);
-  await page.getByRole("radio", { name: variant.title }).click();
+  await page.getByRole("radio", { name: variant.title, exact: true }).click();
   await page.getByRole("button", { name: productMessages.en.purchase.addToCart }).click();
   await expect(page.getByText(productMessages.en.purchase.added)).toBeVisible();
 
@@ -73,7 +77,46 @@ async function loginAdmin(page: Page) {
 }
 
 test("transfer order: reserve on checkout, commit when admin confirms payment", async ({ page }) => {
-  const variant = await pickVariantWithStock();
+  await test.step("admin navigates to admin shell and verifies menu without store cart", async () => {
+    await loginAdmin(page);
+    await page.goto("/admin");
+
+    // /admin must NOT show store cart and MUST show admin navigation menu
+    await expect(page.getByRole("link", { name: /cart/i })).not.toBeVisible();
+    await expect(page.getByRole("navigation", { name: adminNavMessages.en.aria.adminNav })).toBeVisible();
+    await expect(page.getByRole("link", { name: adminNavMessages.en.nav.products })).toBeVisible();
+  });
+
+  const { productId } = await test.step("admin creates a new product in /admin/products/new", async () => {
+    await page.getByRole("link", { name: adminNavMessages.en.nav.products }).click();
+    await page.getByRole("link", { name: adminProductNewMessages.en.actions.newProductButton }).click();
+    await page.waitForURL(/\/admin\/products\/new$/);
+
+    const title = `E2E Falda ${Date.now()}`;
+    await page.getByLabel(adminProductNewMessages.en.fields.nameLabel).fill(title);
+    await page.getByLabel(adminProductNewMessages.en.fields.priceLabel).fill("49.95");
+    await page.getByLabel(`${adminProductNewMessages.en.sizes.quantityHeader} #1`).fill("5");
+    await page.getByRole("radio", { name: adminProductNewMessages.en.status.publishNow }).check();
+    await page.getByRole("button", { name: adminProductNewMessages.en.actions.submit, exact: true }).click();
+
+    await page.waitForURL(/\/admin\/products\/[0-9a-f-]{36}$/);
+    const createdId = page.url().split("/").pop()!;
+    return { productId: createdId };
+  });
+
+  const variant = await test.step("admin adjusts stock with current units count", async () => {
+    await page.getByRole("button", { name: adminCatalogMessages.en.sizesSection.actions.adjustStock }).first().click();
+    await page.getByLabel(adminCatalogMessages.en.adjustStockPanel.currentStockLabel).fill("10");
+    await page.getByRole("button", { name: adminCatalogMessages.en.adjustStockPanel.submitButton, exact: true }).click();
+    await expect(page.getByText(adminCatalogMessages.en.adjustStockPanel.successMessage)).toBeVisible();
+
+    const trackedVariant = await getProductVariant(productId);
+    const currentStock = await readStock(trackedVariant.id);
+    expect(currentStock.stock_on_hand).toBe(10);
+    expect(currentStock.stock_reserved).toBe(0);
+    return trackedVariant;
+  });
+
   const before = await readStock(variant.id);
 
   const order = await test.step("customer places a transfer order", async () => {

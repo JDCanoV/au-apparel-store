@@ -39,6 +39,22 @@ export async function pickVariantWithStock(): Promise<TrackedVariant> {
   return row;
 }
 
+export async function getProductVariant(productId: string): Promise<TrackedVariant> {
+  const [row] = await sql<TrackedVariant[]>`
+    select v.id,
+           v.sku,
+           v.title,
+           p.slug as product_slug
+      from variants v
+      join products p on p.id = v.product_id
+     where p.id = ${productId}
+       and v.status = 'active'
+     order by v.position asc
+     limit 1`;
+  if (!row) throw new Error(`No active variant found for product ${productId}`);
+  return row;
+}
+
 export async function readStock(variantId: string): Promise<StockRow> {
   const [row] = await sql<StockRow[]>`
     select stock_on_hand, stock_reserved from inventory where variant_id = ${variantId}`;
