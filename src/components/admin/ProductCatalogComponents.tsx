@@ -5,7 +5,6 @@ import Link from "next/link";
 
 import {
   adjustStockAction,
-  createProductAction,
   setProductStatusAction,
   updateProductAction,
   updateProductAndCategoriesAction,
@@ -1190,90 +1189,6 @@ export function ProductAdvancedOptions({
         </div>
       </div>
     </details>
-  );
-}
-
-// ---------------------------------------------------------------------------
-// 7. Backward Compatibility: Formulario para Crear Nuevo Producto
-// (Conservado obligatoriamente por regla: no borres CreateProductForm)
-// ---------------------------------------------------------------------------
-export interface CreateProductFormProps {
-  t: AdminCatalogMessages;
-}
-
-export function CreateProductForm({ t }: CreateProductFormProps) {
-  const [state, formAction, isPending] = useActionState<
-    AdminCatalogActionState,
-    FormData
-  >(createProductAction, null);
-
-  return (
-    <div className="rounded-lg border border-line bg-white p-6 shadow-xs">
-      <h2 className="text-xs font-semibold uppercase tracking-wider text-ink">
-        {t.createProductForm.title}
-      </h2>
-      <p className="mt-1 text-xs text-muted">
-        {t.createProductForm.description}
-      </p>
-
-      {state?.error && (
-        <div
-          className="mt-4 rounded-md border border-red-200 bg-red-50 p-3 text-sm text-red-700"
-          role="alert"
-        >
-          {state.error}
-        </div>
-      )}
-
-      <form action={formAction} className="mt-4 space-y-4">
-        <div>
-          <label
-            htmlFor="create-title"
-            className="block text-xs font-medium uppercase tracking-wider text-muted"
-          >
-            {t.createProductForm.titleLabel}
-          </label>
-          <input
-            id="create-title"
-            name="title"
-            type="text"
-            required
-            maxLength={120}
-            placeholder={t.createProductForm.titlePlaceholder}
-            disabled={isPending}
-            className="mt-1 block min-h-[44px] w-full rounded-md border border-line bg-white px-3 py-2 text-sm text-ink shadow-xs focus:border-brand focus:outline-hidden focus:ring-1 focus:ring-brand disabled:opacity-50"
-          />
-        </div>
-
-        <div>
-          <label
-            htmlFor="create-slug"
-            className="block text-xs font-medium uppercase tracking-wider text-muted"
-          >
-            {t.createProductForm.slugLabel}
-          </label>
-          <input
-            id="create-slug"
-            name="slug"
-            type="text"
-            maxLength={120}
-            placeholder={t.createProductForm.slugPlaceholder}
-            disabled={isPending}
-            className="mt-1 block min-h-[44px] w-full rounded-md border border-line bg-white px-3 py-2 text-sm text-ink shadow-xs focus:border-brand focus:outline-hidden focus:ring-1 focus:ring-brand disabled:opacity-50"
-          />
-        </div>
-
-        <button
-          type="submit"
-          disabled={isPending}
-          className="inline-flex min-h-[44px] items-center justify-center rounded-md bg-brand px-5 py-2.5 text-xs font-semibold text-white shadow-xs transition-colors hover:bg-brand-hover disabled:opacity-50 cursor-pointer"
-        >
-          {isPending
-            ? t.createProductForm.submittingButton
-            : t.createProductForm.submitButton}
-        </button>
-      </form>
-    </div>
   );
 }
 

@@ -5,9 +5,7 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 
 import {
-  adjustVariantStock,
   CatalogError,
-  createProduct,
   setProductStatus,
   setVariantStockOnHand,
   updateProduct,
@@ -36,30 +34,6 @@ function translateCatalogError(
     return t.actions[err.code];
   }
   return err.message;
-}
-
-function getCreateProductSchema(t: AdminCatalogMessages) {
-  return z.object({
-    title: z
-      .string()
-      .trim()
-      .min(1, t.actions.titleRequired)
-      .max(120, t.actions.titleTooLong),
-    slug: z
-      .string()
-      .trim()
-      .max(120, t.actions.slugTooLong)
-      .optional()
-      .or(z.literal(""))
-      .transform((val) => val || undefined),
-    description: z
-      .string()
-      .trim()
-      .max(2000, t.actions.descriptionTooLong)
-      .optional()
-      .or(z.literal(""))
-      .transform((val) => val || undefined),
-  });
 }
 
 function getUpdateProductSchema(t: AdminCatalogMessages) {
@@ -189,86 +163,24 @@ function getUpsertVariantSchema(t: AdminCatalogMessages) {
 }
 
 function getAdjustStockSchema(t: AdminCatalogMessages) {
-  return z
-    .object({
-      productId: z.string().uuid(t.actions.invalidProductId),
-      variantId: z.string().uuid(t.actions.invalidVariantId),
-      targetStock: z
-        .string()
-        .trim()
-        .optional()
-        .or(z.literal(""))
-        .refine((val) => val === undefined || val === "" || /^\d+$/.test(val), {
-          message: t.actions.targetStockInvalid,
-        })
-        .transform((val) => (val !== undefined && val !== "" ? Number.parseInt(val, 10) : undefined)),
-      delta: z
-        .string()
-        .trim()
-        .optional()
-        .or(z.literal(""))
-        .refine((val) => val === undefined || val === "" || /^-?\d+$/.test(val), {
-          message: t.actions.deltaInteger,
-        })
-        .transform((val) => (val !== undefined && val !== "" ? Number.parseInt(val, 10) : undefined)),
-      note: z
-        .string()
-        .trim()
-        .max(200, t.actions.noteTooLong)
-        .optional()
-        .or(z.literal(""))
-        .transform((val) => val || undefined),
-    })
-    .refine((data) => data.targetStock !== undefined || data.delta !== undefined, {
-      message: t.actions.invalidData,
-    });
-}
-
-/**
- * Server action para crear un nuevo producto.
- */
-export async function createProductAction(
-  _prevState: AdminCatalogActionState,
-  formData: FormData,
-): Promise<AdminCatalogActionState> {
-  await requireAdmin();
-  const locale = await getLocale();
-  const t = adminCatalogMessages[locale];
-
-  const parsed = getCreateProductSchema(t).safeParse(Object.fromEntries(formData));
-
-  if (!parsed.success) {
-    return {
-      error: parsed.error.issues[0]?.message ?? t.actions.invalidData,
-    };
-  }
-
-  let createdId: string;
-
-  try {
-    const db = getDb();
-    const product = await createProduct(db, {
-      title: parsed.data.title,
-      slug: parsed.data.slug,
-      description: parsed.data.description,
-    });
-
-    createdId = product.id;
-
-    revalidatePath("/admin/products");
-    revalidatePath(`/admin/products/${createdId}`);
-    revalidatePath("/shop");
-  } catch (err: unknown) {
-    if (err instanceof CatalogError) {
-      return { error: translateCatalogError(err, t) };
-    }
-    console.error(err);
-    return {
-      error: t.actions.createProductGenericError,
-    };
-  }
-
-  redirect(`/admin/products/${createdId}`);
+  return z.object({
+    productId: z.string().uuid(t.actions.invalidProductId),
+    variantId: z.string().uuid(t.actions.invalidVariantId),
+    targetStock: z
+      .string()
+      .trim()
+      .refine((val) => /^\d+$/.test(val), {
+        message: t.actions.targetStockInvalid,
+      })
+      .transform((val) => Number.parseInt(val, 10)),
+    note: z
+      .string()
+      .trim()
+      .max(200, t.actions.noteTooLong)
+      .optional()
+      .or(z.literal(""))
+      .transform((val) => val || undefined),
+  });
 }
 
 /**
@@ -526,21 +438,12 @@ export async function adjustStockAction(
 
   try {
     const db = getDb();
-    if (parsed.data.targetStock !== undefined) {
-      await setVariantStockOnHand(db, {
-        variantId: parsed.data.variantId,
-        targetStockOnHand: parsed.data.targetStock,
-        adminId: user.id,
-        note: parsed.data.note,
-      });
-    } else if (parsed.data.delta !== undefined) {
-      await adjustVariantStock(db, {
-        variantId: parsed.data.variantId,
-        delta: parsed.data.delta,
-        adminId: user.id,
-        note: parsed.data.note,
-      });
-    }
+    await setVariantStockOnHand(db, {
+      variantId: parsed.data.variantId,
+      targetStockOnHand: parsed.data.targetStock,
+      adminId: user.id,
+      note: parsed.data.note,
+    });
 
     revalidatePath("/admin/products");
     revalidatePath(`/admin/products/${parsed.data.productId}`);

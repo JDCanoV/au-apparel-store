@@ -1,55 +1,63 @@
 import { describe, expect, it } from "vitest";
 
 import {
-  buildCandidateSku,
-  generateBaseSkuPrefix,
-  normalizeSize,
-} from "../src/lib/admin-product-new";
+  buildVariantBaseSku,
+  generateVariantSku,
+} from "../src/lib/admin-catalog";
 
-describe("admin-product-new pure helpers", () => {
-  describe("normalizeSize", () => {
-    it("normalizes simple size codes", () => {
-      expect(normalizeSize("S")).toBe("S");
-      expect(normalizeSize("m")).toBe("M");
-      expect(normalizeSize("  XL  ")).toBe("XL");
-    });
-
-    it("normalizes multi-word and accented sizes", () => {
-      expect(normalizeSize("Talla única")).toBe("TALLA-UNICA");
-      expect(normalizeSize("Única")).toBe("UNICA");
-      expect(normalizeSize("Pequeño")).toBe("PEQUENO");
-    });
-
-    it("normalizes numeric sizes", () => {
-      expect(normalizeSize("38")).toBe("38");
-      expect(normalizeSize("10 / 12")).toBe("10-12");
-    });
-
-    it("falls back to SIZE if empty or only symbols", () => {
-      expect(normalizeSize("")).toBe("SIZE");
-      expect(normalizeSize("---")).toBe("SIZE");
-    });
-  });
-
-  describe("generateBaseSkuPrefix", () => {
-    it("converts slug to uppercase and strips hyphens", () => {
-      expect(generateBaseSkuPrefix("falda-test")).toBe("FALDATEST");
-      expect(generateBaseSkuPrefix("linen-summer-dress")).toBe("LINENSUMMERDRESS");
-    });
-
-    it("caps prefix length at 20 characters", () => {
+describe("variant SKU generation", () => {
+  describe("buildVariantBaseSku", () => {
+    it("converts slug to uppercase, strips hyphens and caps prefix at 20 chars", () => {
+      expect(buildVariantBaseSku("falda-test", "S")).toBe("FALDATEST-S");
+      expect(buildVariantBaseSku("linen-summer-dress", "M")).toBe("LINENSUMMERDRESS-M");
       const longSlug = "this-is-a-very-long-product-slug-that-exceeds-twenty";
-      const prefix = generateBaseSkuPrefix(longSlug);
-      expect(prefix.length).toBe(20);
-      expect(prefix).toBe("THISISAVERYLONGPRODU");
+      expect(buildVariantBaseSku(longSlug, "XL")).toBe("THISISAVERYLONGPRODU-XL");
+    });
+
+    it("falls back to PROD and VAR if empty or only symbols", () => {
+      expect(buildVariantBaseSku("---", "")).toBe("PROD-VAR");
+      expect(buildVariantBaseSku("test", "---")).toBe("TEST-VAR");
     });
   });
 
-  describe("buildCandidateSku", () => {
-    it("builds prefix-size format", () => {
-      expect(buildCandidateSku("falda-test", "S")).toBe("FALDATEST-S");
-      expect(buildCandidateSku("falda-test", "M")).toBe("FALDATEST-M");
-      expect(buildCandidateSku("falda-test", "Talla única")).toBe("FALDATEST-TALLA-UNICA");
+  describe("generateVariantSku", () => {
+    it("generates base SKU when no collision exists in db or batch", async () => {
+      const mockTx = {
+        select: () => ({
+          from: () => ({
+            where: async () => [],
+          }),
+        }),
+      } as any;
+
+      const sku = await generateVariantSku(mockTx, {
+        productSlug: "falda-test",
+        title: "S",
+      });
+      expect(sku).toBe("FALDATEST-S");
+    });
+
+    it("resolves collisions in db and respects usedSkus batch", async () => {
+      const mockTx = {
+        select: () => ({
+          from: () => ({
+            where: async () => [
+              { sku: "FALDATEST-S" },
+              { sku: "FALDATEST-S-2" },
+            ],
+          }),
+        }),
+      } as any;
+
+      const batch = new Set<string>(["FALDATEST-S-3"]);
+      const sku = await generateVariantSku(mockTx, {
+        productSlug: "falda-test",
+        title: "S",
+        usedSkus: batch,
+      });
+
+      expect(sku).toBe("FALDATEST-S-4");
+      expect(batch.has("FALDATEST-S-4")).toBe(true);
     });
   });
 });

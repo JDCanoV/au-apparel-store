@@ -216,13 +216,25 @@ export async function setProductStatus(
   });
 }
 
+export function buildVariantBaseSku(productSlug: string, title: string): string {
+  const cleanBase = productSlug.replace(/-/g, "").toUpperCase().slice(0, 20) || "PROD";
+  const cleanTalla = title.trim().toUpperCase().replace(/[^A-Z0-9]/g, "");
+  return `${cleanBase}-${cleanTalla || "VAR"}`;
+}
+
 export async function generateVariantSku(
   tx: AdminCatalogTx,
-  { productSlug, title }: { productSlug: string; title: string },
+  {
+    productSlug,
+    title,
+    usedSkus,
+  }: {
+    productSlug: string;
+    title: string;
+    usedSkus?: Set<string>;
+  },
 ): Promise<string> {
-  const cleanBase = productSlug.replace(/-/g, "").toUpperCase().slice(0, 20);
-  const cleanTalla = title.trim().toUpperCase().replace(/[^A-Z0-9]/g, "");
-  const baseSku = `${cleanBase}-${cleanTalla || "VAR"}`;
+  const baseSku = buildVariantBaseSku(productSlug, title);
 
   const existing = await tx
     .select({ sku: variants.sku })
@@ -230,16 +242,28 @@ export async function generateVariantSku(
     .where(sql`${variants.sku} = ${baseSku} or ${variants.sku} like ${baseSku + '-%'}`);
 
   const existingSkus = new Set(existing.map((e) => e.sku));
+  if (usedSkus) {
+    for (const s of usedSkus) {
+      existingSkus.add(s);
+    }
+  }
 
+  let finalSku: string;
   if (!existingSkus.has(baseSku)) {
-    return baseSku;
+    finalSku = baseSku;
+  } else {
+    let counter = 2;
+    while (existingSkus.has(`${baseSku}-${counter}`)) {
+      counter++;
+    }
+    finalSku = `${baseSku}-${counter}`;
   }
 
-  let counter = 2;
-  while (existingSkus.has(`${baseSku}-${counter}`)) {
-    counter++;
+  if (usedSkus) {
+    usedSkus.add(finalSku);
   }
-  return `${baseSku}-${counter}`;
+
+  return finalSku;
 }
 
 export interface UpsertVariantParams {

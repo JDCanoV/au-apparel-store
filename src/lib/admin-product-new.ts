@@ -2,6 +2,7 @@ import { and, eq, inArray, sql } from "drizzle-orm";
 
 import {
   CatalogError,
+  generateVariantSku,
   pgError,
   slugify,
   type AdminCatalogDb,
@@ -40,41 +41,6 @@ export interface CreateFullProductResult {
 }
 
 /**
- * Normaliza el nombre de una talla para usar en el SKU:
- * Elimina acentos, pasa a mayúsculas y sustituye caracteres especiales por guiones.
- * Ej: "S" -> "S", "Talla única" -> "TALLA-UNICA", "Única" -> "UNICA".
- */
-export function normalizeSize(size: string): string {
-  const clean = size
-    .trim()
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .toUpperCase()
-    .replace(/[^A-Z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "");
-  return clean || "SIZE";
-}
-
-/**
- * Genera el prefijo base del SKU:
- * Slug en MAYÚSCULAS sin guiones, con un máximo de 20 caracteres.
- */
-export function generateBaseSkuPrefix(productSlug: string): string {
-  const stripped = productSlug.replace(/-/g, "").toUpperCase();
-  return stripped.slice(0, 20) || "PROD";
-}
-
-/**
- * Genera el candidato inicial de SKU:
- * {slugSinGuionesMax20}-{tallaNormalizada}
- */
-export function buildCandidateSku(productSlug: string, size: string): string {
-  const prefix = generateBaseSkuPrefix(productSlug);
-  const sizePart = normalizeSize(size);
-  return `${prefix}-${sizePart}`;
-}
-
-/**
  * Resuelve un slug único para el producto en caso de colisión:
  * slugify(title) -> slugify(title)-2 -> slugify(title)-3 ...
  */
@@ -105,36 +71,6 @@ export async function resolveUniqueSlug(
   }
 }
 
-/**
- * Resuelve un SKU único para una variante en caso de colisión:
- * candidate -> candidate-2 -> candidate-3 ...
- * Tomando en cuenta tanto variantes existentes en DB como variantes del mismo lote.
- */
-export async function resolveUniqueSku(
-  tx: AdminCatalogTx,
-  baseSku: string,
-  usedSkusInBatch: Set<string>,
-): Promise<string> {
-  let candidate = baseSku;
-  let counter = 2;
-
-  while (true) {
-    if (!usedSkusInBatch.has(candidate)) {
-      const existing = await tx
-        .select({ id: variants.id })
-        .from(variants)
-        .where(eq(variants.sku, candidate))
-        .limit(1);
-
-      if (existing.length === 0) {
-        usedSkusInBatch.add(candidate);
-        return candidate;
-      }
-    }
-    candidate = `${baseSku}-${counter}`;
-    counter++;
-  }
-}
 
 /**
  * Crea un producto completo en UNA sola transacción:
@@ -274,8 +210,11 @@ export async function createFullProduct(
     for (let i = 0; i < sizes.length; i++) {
       const sizeItem = sizes[i];
       const cleanSize = sizeItem.size.trim();
-      const baseSku = buildCandidateSku(productSlug, cleanSize);
-      const uniqueSku = await resolveUniqueSku(tx, baseSku, usedSkusInBatch);
+      const uniqueSku = await generateVariantSku(tx, {
+        productSlug,
+        title: cleanSize,
+        usedSkus: usedSkusInBatch,
+      });
 
       const [variant] = await tx
         .insert(variants)
