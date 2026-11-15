@@ -35,6 +35,13 @@ describe("isAdminRouteActive", () => {
     expect(isAdminRouteActive("/admin/shipping", "/admin/categories")).toBe(false);
   });
 
+  it("matches /admin/gift-cards and subroutes like /admin/gift-cards/:id", () => {
+    expect(isAdminRouteActive("/admin/gift-cards", "/admin/gift-cards")).toBe(true);
+    expect(isAdminRouteActive("/admin/gift-cards/", "/admin/gift-cards")).toBe(true);
+    expect(isAdminRouteActive("/admin/gift-cards/gc-uuid", "/admin/gift-cards")).toBe(true);
+    expect(isAdminRouteActive("/admin/shipping", "/admin/gift-cards")).toBe(false);
+  });
+
   it("matches /admin/shipping and subroutes like /admin/shipping/:id", () => {
     expect(isAdminRouteActive("/admin/shipping", "/admin/shipping")).toBe(true);
     expect(isAdminRouteActive("/admin/shipping/", "/admin/shipping")).toBe(true);
