@@ -58,6 +58,14 @@ export async function SiteFooter({ t }: SiteFooterProps) {
                   {t.footer.newIn}
                 </Link>
               </li>
+              <li>
+                <Link
+                  href="/gift-cards"
+                  className="text-muted hover:text-ink transition-colors"
+                >
+                  {t.footer.giftCards}
+                </Link>
+              </li>
             </ul>
           </div>
 
