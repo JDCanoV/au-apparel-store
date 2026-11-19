@@ -38,9 +38,9 @@ export async function SiteFooter({ t }: SiteFooterProps) {
 
           {/* Col 2: Shop */}
           <div>
-            <h3 className="text-xs font-semibold uppercase tracking-wider text-ink">
+            <h2 className="text-xs font-semibold uppercase tracking-wider text-ink">
               {t.footer.shopTitle}
-            </h3>
+            </h2>
             <ul className="mt-3 space-y-2 text-xs">
               <li>
                 <Link
@@ -71,9 +71,9 @@ export async function SiteFooter({ t }: SiteFooterProps) {
 
           {/* Col 3: Help */}
           <div>
-            <h3 className="text-xs font-semibold uppercase tracking-wider text-ink">
+            <h2 className="text-xs font-semibold uppercase tracking-wider text-ink">
               {t.footer.helpTitle}
-            </h3>
+            </h2>
             <div className="mt-3 space-y-2 text-xs">
               {whatsappUrl ? (
                 <p>
@@ -97,9 +97,9 @@ export async function SiteFooter({ t }: SiteFooterProps) {
 
           {/* Col 4: Payments */}
           <div>
-            <h3 className="text-xs font-semibold uppercase tracking-wider text-ink">
+            <h2 className="text-xs font-semibold uppercase tracking-wider text-ink">
               {t.footer.paymentsTitle}
-            </h3>
+            </h2>
             <p className="mt-3 text-xs leading-relaxed text-muted">
               {t.footer.paymentsDesc}
             </p>
