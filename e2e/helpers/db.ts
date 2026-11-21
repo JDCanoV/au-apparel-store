@@ -110,6 +110,7 @@ export async function issueGiftCardForE2E(amountCents: number): Promise<IssuedGi
 export interface E2EColoredProduct {
   productId: string;
   slug: string;
+  colorIds: Record<string, string>;
 }
 
 export async function createColoredProductForE2E(): Promise<E2EColoredProduct> {
@@ -144,14 +145,14 @@ export async function createColoredProductForE2E(): Promise<E2EColoredProduct> {
         hex: "#D2B48C",
         priceCents: 4500,
         compareAtPriceCents: 5500,
-        stockBySize: { S: 5, M: 5 },
+        stockBySize: { S: 5, M: 0 },
       },
       {
         name: "Negro",
         hex: "#000000",
         priceCents: 6500,
         compareAtPriceCents: null,
-        stockBySize: { S: 5, M: 5 },
+        stockBySize: { S: 0, M: 5 },
       },
     ],
     status: "draft",
@@ -181,5 +182,6 @@ export async function createColoredProductForE2E(): Promise<E2EColoredProduct> {
   return {
     productId: product.id,
     slug: product.slug,
+    colorIds: colorValueIds,
   };
 }

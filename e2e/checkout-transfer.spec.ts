@@ -316,29 +316,41 @@ test("pedido parcial con tarjeta de regalo muestra Total a transferir", async ({
 test("producto con colores: elegir color cambia precio y tallas y el carrito muestra Color / talla", async ({ page }) => {
   const coloredProduct = await createColoredProductForE2E();
 
+  // 1. Visitar ficha de producto (Arena: solo S disponible; Negro: solo M disponible)
   await page.goto(`/shop/${coloredProduct.slug}`);
 
-  // Initial color is Arena ($45.00)
+  // Color inicial es Arena ($45.00) y solo S tiene stock -> S queda seleccionada por defecto
   await expect(page.getByText("$45.00")).toBeVisible();
   await expect(page.getByText("Arena")).toBeVisible();
+  await expect(page.getByRole("radio", { name: "S", exact: true })).toHaveAttribute("aria-checked", "true");
 
-  // Click color "Negro"
+  // 2. Tocar Negro:
+  // Como S está agotada en Negro, la regla selecciona automáticamente la primera talla disponible (M)
   await page.getByRole("radio", { name: "Negro", exact: true }).click();
 
-  // Price changes to Negro's price ($65.00)
+  // Precio cambia a $65.00 y talla M queda seleccionada automáticamente
   await expect(page.getByText("$65.00")).toBeVisible();
   await expect(page.getByText("Negro")).toBeVisible();
+  await expect(page.getByRole("radio", { name: "M", exact: true })).toHaveAttribute("aria-checked", "true");
 
-  // Select size "M"
-  await page.getByRole("radio", { name: "M", exact: true }).click();
+  // El botón de agregar al carrito está habilitado (no dice Agotado)
+  const addToCartBtn = page.getByRole("button", { name: productMessages.en.purchase.addToCart });
+  await expect(addToCartBtn).toBeEnabled();
 
-  // Add to cart
-  await page.getByRole("button", { name: productMessages.en.purchase.addToCart }).click();
+  // 3. Entrar con ?color= de un color cuya primera talla está agotada (Negro)
+  await page.goto(`/shop/${coloredProduct.slug}?color=${coloredProduct.colorIds["Negro"]}`);
+  await expect(page.getByText("$65.00")).toBeVisible();
+  await expect(page.getByText("Negro")).toBeVisible();
+  await expect(page.getByRole("radio", { name: "M", exact: true })).toHaveAttribute("aria-checked", "true");
+  await expect(addToCartBtn).toBeEnabled();
+
+  // 4. Agregar al carrito y verificar
+  await addToCartBtn.click();
   await expect(page.getByText(productMessages.en.purchase.added)).toBeVisible();
 
-  // Go to cart
+  // Ir a /cart
   await page.goto("/cart");
 
-  // Cart displays variant title in format "Color / talla"
+  // El carrito muestra "Negro / M"
   await expect(page.getByText(/Negro \/ M/)).toBeVisible();
 });
