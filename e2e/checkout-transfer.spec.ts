@@ -292,7 +292,7 @@ test("pedido parcial con tarjeta de regalo muestra Total a transferir", async ({
   await expect(page.getByRole("heading", { name: orderHeading })).toBeVisible();
 
   // Verifica "Gift card" y "Total to transfer" en la página del pedido
-  await expect(page.getByText(orderMessages.en.totals.giftCard)).toBeVisible();
+  await expect(page.getByText(orderMessages.en.totals.giftCard, { exact: true })).toBeVisible();
   await expect(page.getByText(orderMessages.en.totals.totalToTransfer)).toBeVisible();
 
   // Las instrucciones bancarias están visibles para la parte restante
