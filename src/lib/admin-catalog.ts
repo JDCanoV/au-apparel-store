@@ -3,6 +3,7 @@ import type { PostgresJsDatabase } from "drizzle-orm/postgres-js";
 
 import { inventory, products, variants } from "./db/schema";
 import type * as schema from "./db/schema";
+import { missingColorImages } from "./product-colors";
 
 export type AdminCatalogDb = PostgresJsDatabase<typeof schema>;
 export type AdminCatalogTx = Parameters<Parameters<AdminCatalogDb["transaction"]>[0]>[0];
@@ -10,7 +11,7 @@ export type AdminCatalogTx = Parameters<Parameters<AdminCatalogDb["transaction"]
 /**
  * Domain error for catalog operations in the admin panel.
  */
-export type CatalogErrorCode =
+export type KnownCatalogErrorCode =
   | "TITLE_REQUIRED"
   | "SLUG_INVALID"
   | "STATUS_INVALID"
@@ -30,10 +31,25 @@ export type CatalogErrorCode =
   | "STOCK_ADJUSTMENT_INVALID"
   | "STOCK_LESS_THAN_RESERVED";
 
-export class CatalogError extends Error {
+export type CatalogErrorCode =
+  | KnownCatalogErrorCode
+  | "EXISTING_COLOR_REQUIRED"
+  | "COLOR_IMAGE_REQUIRED"
+  | "COLOR_REQUIRED"
+  | "COLOR_NAME_REQUIRED"
+  | "COLOR_NAME_CONFLICT"
+  | "COLOR_HEX_INVALID"
+  | "SIZE_REQUIRED"
+  | "SIZE_NAME_REQUIRED"
+  | "SIZE_NAME_CONFLICT"
+  | "COLOR_NOT_FOUND"
+  | "IMAGE_NOT_FOUND"
+  | "IMAGE_COLOR_MISMATCH";
+
+export class CatalogError<T extends CatalogErrorCode = KnownCatalogErrorCode> extends Error {
   constructor(
     message: string,
-    readonly code: CatalogErrorCode,
+    readonly code: T,
     options?: ErrorOptions,
   ) {
     super(message, options);
@@ -201,6 +217,16 @@ export async function setProductStatus(
       .limit(1);
 
     if (!existing) throw new CatalogError("Producto no encontrado", "PRODUCT_NOT_FOUND");
+
+    if (status === "active") {
+      const missing = await missingColorImages(tx, productId);
+      if (missing.length > 0) {
+        throw new CatalogError(
+          `Los siguientes colores no tienen fotos obligatorias: ${missing.join(", ")}`,
+          "COLOR_IMAGE_REQUIRED",
+        );
+      }
+    }
 
     const [updated] = await tx
       .update(products)
