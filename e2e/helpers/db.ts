@@ -106,3 +106,82 @@ export async function issueGiftCardForE2E(amountCents: number): Promise<IssuedGi
     amount_cents: amountCents,
   };
 }
+
+export interface E2EColoredProduct {
+  productId: string;
+  slug: string;
+  colorIds: Record<string, string>;
+}
+
+export async function createColoredProductForE2E(): Promise<E2EColoredProduct> {
+  const [admin] = await sql<{ id: string }[]>`
+    select id from auth.users where email = 'admin@local.test' limit 1`;
+  const adminId = admin?.id ?? crypto.randomUUID();
+
+  const title = `E2E Colores ${Date.now()}`;
+  const { drizzle } = await import("drizzle-orm/postgres-js");
+  const schema = await import("../../src/lib/db/schema");
+  const { createProductWithColors } = await import("../../src/lib/product-colors");
+  const { setProductStatus } = await import("../../src/lib/admin-catalog");
+
+  const db = drizzle(sql, { schema });
+
+  const existingImages = await sql<{ storage_path: string }[]>`
+    select pi.storage_path from product_images pi
+    join products p on p.id = pi.product_id
+    where p.slug = 'body-lycra-nera'
+    limit 4
+  `;
+  const paths = existingImages.map((i) => i.storage_path);
+
+  const { product, colorValueIds } = await createProductWithColors(db, {
+    title,
+    description: "Producto con colores para E2E",
+    adminId,
+    sizes: ["S", "M"],
+    colors: [
+      {
+        name: "Arena",
+        hex: "#D2B48C",
+        priceCents: 4500,
+        compareAtPriceCents: 5500,
+        stockBySize: { S: 5, M: 0 },
+      },
+      {
+        name: "Negro",
+        hex: "#000000",
+        priceCents: 6500,
+        compareAtPriceCents: null,
+        stockBySize: { S: 0, M: 5 },
+      },
+    ],
+    status: "draft",
+  });
+
+  if (paths.length >= 2) {
+    await db.insert(schema.productImages).values([
+      {
+        product_id: product.id,
+        storage_path: paths[0],
+        alt_text: "Foto Arena",
+        color_value_id: colorValueIds["Arena"],
+        position: 0,
+      },
+      {
+        product_id: product.id,
+        storage_path: paths[1],
+        alt_text: "Foto Negro",
+        color_value_id: colorValueIds["Negro"],
+        position: 1,
+      },
+    ]);
+  }
+
+  await setProductStatus(db, { productId: product.id, status: "active" });
+
+  return {
+    productId: product.id,
+    slug: product.slug,
+    colorIds: colorValueIds,
+  };
+}

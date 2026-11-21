@@ -8,11 +8,14 @@ import {
   inventory,
   productCategories,
   productImages,
+  productOptions,
+  productOptionValues,
   products,
+  variantOptionValues,
   variants,
 } from "./db/schema";
 import { isDbConfigured } from "./env";
-import type { ProductCardData } from "./product-card";
+import type { ProductCardColorItem, ProductCardData } from "./product-card";
 
 export type CatalogDb = PostgresJsDatabase<typeof schema>;
 
@@ -187,20 +190,53 @@ export async function getActiveProductCards(
     return [];
   }
 
-  const imageRows = await db
-    .select({
-      productId: productImages.product_id,
-      storagePath: productImages.storage_path,
-      altText: productImages.alt_text,
-      position: productImages.position,
-    })
-    .from(productImages)
-    .where(inArray(productImages.product_id, productIds))
-    .orderBy(
-      productImages.product_id,
-      productImages.position,
-      productImages.created_at,
-    );
+  const [imageRows, colorRows] = await Promise.all([
+    db
+      .select({
+        productId: productImages.product_id,
+        storagePath: productImages.storage_path,
+        altText: productImages.alt_text,
+        position: productImages.position,
+      })
+      .from(productImages)
+      .where(inArray(productImages.product_id, productIds))
+      .orderBy(
+        productImages.product_id,
+        productImages.position,
+        productImages.created_at,
+      ),
+    db
+      .selectDistinct({
+        productId: productOptions.product_id,
+        id: productOptionValues.id,
+        name: productOptionValues.value,
+        hex: productOptionValues.swatch_hex,
+        position: productOptionValues.position,
+      })
+      .from(productOptionValues)
+      .innerJoin(
+        productOptions,
+        eq(productOptions.id, productOptionValues.option_id),
+      )
+      .innerJoin(
+        variantOptionValues,
+        eq(variantOptionValues.option_value_id, productOptionValues.id),
+      )
+      .innerJoin(
+        variants,
+        and(
+          eq(variants.id, variantOptionValues.variant_id),
+          eq(variants.status, "active"),
+        ),
+      )
+      .where(
+        and(
+          inArray(productOptions.product_id, productIds),
+          eq(productOptions.name, "Color"),
+        ),
+      )
+      .orderBy(productOptions.product_id, productOptionValues.position),
+  ]);
 
   const primaryImages = new Map<
     string,
@@ -215,8 +251,23 @@ export async function getActiveProductCards(
     }
   }
 
+  const colorsByProduct = new Map<string, ProductCardColorItem[]>();
+  for (const c of colorRows) {
+    let list = colorsByProduct.get(c.productId);
+    if (!list) {
+      list = [];
+      colorsByProduct.set(c.productId, list);
+    }
+    list.push({
+      id: c.id,
+      name: c.name,
+      hex: c.hex,
+    });
+  }
+
   for (const [productId, product] of grouped) {
     product.primaryImage = primaryImages.get(productId) ?? null;
+    product.colors = colorsByProduct.get(productId) ?? [];
   }
 
   return Array.from(grouped.values());

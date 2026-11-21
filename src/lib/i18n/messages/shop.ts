@@ -9,6 +9,8 @@ const en = {
   price: {
     from: "From {price}",
   },
+  colorsAvailable: "Available in {count} colors",
+  colorsAvailableSingle: "Available in 1 color",
   categoriesNavAriaLabel: "Filter by category",
   allCategories: "All",
   emptyCategoryTitle: "No products found",
@@ -37,6 +39,8 @@ const es: typeof en = {
   price: {
     from: "Desde {price}",
   },
+  colorsAvailable: "Disponible en {count} colores",
+  colorsAvailableSingle: "Disponible en 1 color",
   categoriesNavAriaLabel: "Filtrar por categoría",
   allCategories: "Todo",
   emptyCategoryTitle: "Sin productos",

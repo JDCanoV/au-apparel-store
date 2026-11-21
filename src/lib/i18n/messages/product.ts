@@ -5,6 +5,8 @@ const en = {
   },
   purchase: {
     variant: "Variant",
+    color: "Color",
+    size: "Size",
     quantity: "Quantity",
     decreaseQuantity: "Decrease quantity",
     increaseQuantity: "Increase quantity",
@@ -45,6 +47,8 @@ const es: typeof en = {
   },
   purchase: {
     variant: "Variante",
+    color: "Color",
+    size: "Talla",
     quantity: "Cantidad",
     decreaseQuantity: "Disminuir cantidad",
     increaseQuantity: "Aumentar cantidad",
