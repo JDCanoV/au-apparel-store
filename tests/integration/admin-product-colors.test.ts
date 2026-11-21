@@ -75,7 +75,7 @@ describe.skipIf(!url)(
               stockBySize: { S: 2, M: 4 },
             },
           ],
-          images: [
+          uploadImages: async (_productId, _colorValueIds) => [
             {
               colorName: "Arena",
               storagePath: "test-prod/arena-1.jpg",
@@ -158,7 +158,7 @@ describe.skipIf(!url)(
               stockBySize: { S: 2, M: 4 },
             },
           ],
-          images: [
+          uploadImages: async (_productId, _colorValueIds) => [
             // Solo Arena tiene imagen simulada, Vino no tiene
             {
               colorName: "Arena",

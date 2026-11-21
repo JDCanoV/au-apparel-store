@@ -1,21 +1,23 @@
-import { eq } from "drizzle-orm";
-
-import { CatalogError, setProductStatus, type AdminCatalogDb, type AdminCatalogTx } from "./admin-catalog";
+import { CatalogError, setProductStatus, type AdminCatalogDb } from "./admin-catalog";
 import { productImages } from "./db/schema";
 import type * as schema from "./db/schema";
 import {
   createProductWithColors,
   missingColorImages,
   type ColorInput,
-  type ProductColorsDbOrTx,
 } from "./product-colors";
 
-export interface SimulatedColorImage {
+export interface UploadedColorImage {
   colorName: string;
   storagePath: string;
-  altText?: string | null;
   position?: number;
+  altText?: string | null;
 }
+
+export type UploadImagesCallback = (
+  productId: string,
+  colorValueIds: Record<string, string>,
+) => Promise<UploadedColorImage[]>;
 
 export interface CreateFullProductWithColorsParams {
   title: string;
@@ -25,7 +27,7 @@ export interface CreateFullProductWithColorsParams {
   adminId: string;
   sizes: string[];
   colors: ColorInput[];
-  images?: SimulatedColorImage[];
+  uploadImages?: UploadImagesCallback;
 }
 
 export interface CreateFullProductWithColorsResult {
@@ -37,7 +39,7 @@ export interface CreateFullProductWithColorsResult {
 
 /**
  * Función de dominio para la creación completa de un producto con colores.
- * No depende de FormData ni de Supabase Storage (permite inyectar imágenes ya existentes o simuladas).
+ * La action implementa uploadImages subiendo a Storage, y los tests devolviendo rutas simuladas.
  */
 export async function createFullProductWithColorsDomain(
   db: AdminCatalogDb,
@@ -49,7 +51,7 @@ export async function createFullProductWithColorsDomain(
     adminId,
     sizes,
     colors,
-    images = [],
+    uploadImages,
   }: CreateFullProductWithColorsParams,
 ): Promise<CreateFullProductWithColorsResult> {
   // 1. Crear el producto y sus variantes con colores en estado borrador
@@ -63,16 +65,17 @@ export async function createFullProductWithColorsDomain(
     colors,
   });
 
-  // 2. Insertar las imágenes vinculadas a cada color si se proporcionaron
-  if (images.length > 0) {
-    for (let i = 0; i < images.length; i++) {
-      const img = images[i];
+  // 2. Si se proporcionó callback de subida, ejecutarlo e insertar las imágenes que sí subieron
+  if (uploadImages) {
+    const uploadedImages = await uploadImages(product.id, colorValueIds);
+    for (let i = 0; i < uploadedImages.length; i++) {
+      const img = uploadedImages[i];
       const colorValueId = colorValueIds[img.colorName];
       if (colorValueId) {
         await db.insert(productImages).values({
           product_id: product.id,
           storage_path: img.storagePath,
-          alt_text: img.altText ?? product.title,
+          alt_text: img.altText ?? `${product.title} - ${img.colorName}`,
           position: img.position ?? i,
           color_value_id: colorValueId,
         });

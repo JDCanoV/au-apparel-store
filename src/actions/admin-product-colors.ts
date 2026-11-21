@@ -4,11 +4,15 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 
-import { CatalogError, setProductStatus } from "@/lib/admin-catalog";
+import { CatalogError } from "@/lib/admin-catalog";
 import { parsePriceToCents } from "@/lib/admin-catalog-form";
+import {
+  createFullProductWithColorsDomain,
+  type CreateFullProductWithColorsResult,
+  type UploadedColorImage,
+} from "@/lib/admin-product-colors";
 import { requireAdmin } from "@/lib/auth/admin";
 import { getDb } from "@/lib/db";
-import { productImages } from "@/lib/db/schema";
 import { format } from "@/lib/i18n/format";
 import { adminCatalogMessages } from "@/lib/i18n/messages/admin-catalog";
 import {
@@ -16,12 +20,7 @@ import {
   type AdminProductNewMessages,
 } from "@/lib/i18n/messages/admin-product-new";
 import { getLocale } from "@/lib/i18n/server";
-import {
-  createProductWithColors,
-  missingColorImages,
-  normalizeHex,
-  type ColorInput,
-} from "@/lib/product-colors";
+import { normalizeHex, type ColorInput } from "@/lib/product-colors";
 import { buildImagePath, validateImageFile } from "@/lib/product-images";
 import { getSupabaseAdmin } from "@/lib/supabase/admin";
 
@@ -247,113 +246,85 @@ export async function createProductWithColorsAction(
   });
 
   const db = getDb();
-  let createdProductId: string;
-  let colorValueIds: Record<string, string>;
+  let result: CreateFullProductWithColorsResult;
 
-  // 6. Crear el producto en estado 'draft'
+  // 6. Callback para subir fotos a Storage e informar solo las que sí subieron
+  const uploadImagesCallback = async (
+    productId: string,
+    _colorValueIds: Record<string, string>,
+  ): Promise<UploadedColorImage[]> => {
+    const supabaseAdmin = getSupabaseAdmin();
+    const uploadedImages: UploadedColorImage[] = [];
+    let positionCounter = 0;
+
+    for (let ci = 0; ci < domainColors.length; ci++) {
+      const colorInput = domainColors[ci];
+      const files = colorFiles[ci] ?? [];
+
+      for (const file of files) {
+        try {
+          const storagePath = buildImagePath(productId, file.type);
+          const { error: uploadError } = await supabaseAdmin.storage
+            .from("product-images")
+            .upload(storagePath, file, {
+              contentType: file.type,
+              upsert: false,
+            });
+
+          if (uploadError) {
+            console.error(`Error uploading photo for color ${colorInput.name}:`, uploadError);
+          } else {
+            uploadedImages.push({
+              colorName: colorInput.name,
+              storagePath,
+              position: positionCounter++,
+            });
+          }
+        } catch (uploadEx: unknown) {
+          console.error(`Exception uploading photo for color ${colorInput.name}:`, uploadEx);
+        }
+      }
+    }
+
+    return uploadedImages;
+  };
+
+  // 7. Llamar a la función de dominio
   try {
-    const result = await createProductWithColors(db, {
+    result = await createFullProductWithColorsDomain(db, {
       title: parsed.data.title,
       description: parsed.data.description,
       categoryIds: parsed.data.categoryIds,
-      status: "draft",
+      status: parsed.data.status,
       adminId: admin.id,
       sizes: parsed.data.sizes,
       colors: domainColors,
+      uploadImages: uploadImagesCallback,
     });
-    createdProductId = result.product.id;
-    colorValueIds = result.colorValueIds;
   } catch (err: unknown) {
     if (err instanceof CatalogError) {
       const translated = (tCat.actions as Record<string, string>)[err.code];
       return { error: translated ?? err.message };
     }
-    console.error("Error creating product with colors:", err);
+    console.error("Error creating full product with colors via domain:", err);
     return { error: t.errors.generic };
   }
 
-  // 7. Subir fotos de cada color a Supabase Storage e insertar product_images
-  const supabaseAdmin = getSupabaseAdmin();
-  let globalPosition = 0;
-  let uploadWarning: string | null = null;
-
-  for (let ci = 0; ci < domainColors.length; ci++) {
-    const colorInput = domainColors[ci];
-    const colorValueId = colorValueIds[colorInput.name];
-    const files = colorFiles[ci] ?? [];
-
-    for (const file of files) {
-      try {
-        const storagePath = buildImagePath(createdProductId, file.type);
-        const { error: uploadError } = await supabaseAdmin.storage
-          .from("product-images")
-          .upload(storagePath, file, {
-            contentType: file.type,
-            upsert: false,
-          });
-
-        if (uploadError) {
-          console.error(`Error uploading photo for color ${colorInput.name}:`, uploadError);
-          uploadWarning = format(t.warnings.imageUploadFailed, {
-            error: uploadError.message,
-          });
-        } else {
-          await db.insert(productImages).values({
-            product_id: createdProductId,
-            storage_path: storagePath,
-            alt_text: `${parsed.data.title} - ${colorInput.name}`,
-            position: globalPosition++,
-            color_value_id: colorValueId,
-          });
-        }
-      } catch (uploadEx: unknown) {
-        console.error(`Exception uploading photo for color ${colorInput.name}:`, uploadEx);
-        uploadWarning = format(t.warnings.imageUploadFailed, {
-          error: uploadEx instanceof Error ? uploadEx.message : String(uploadEx),
-        });
-      }
-    }
-  }
-
-  // 8. Si el admin eligió "Publicar ahora", intentar cambiar a status 'active'
-  let missingColors: string[] = [];
-  try {
-    missingColors = await missingColorImages(db, createdProductId);
-    if (parsed.data.status === "active") {
-      if (missingColors.length > 0) {
-        uploadWarning = format(t.warnings.colorsMissingImages, {
-          colors: missingColors.join(", "),
-        });
-      } else {
-        await setProductStatus(db, {
-          productId: createdProductId,
-          status: "active",
-        });
-      }
-    }
-  } catch (statusErr: unknown) {
-    if (statusErr instanceof CatalogError) {
-      const translated = (tCat.actions as Record<string, string>)[statusErr.code];
-      uploadWarning = translated ?? statusErr.message;
-    } else {
-      console.error("Error setting product status:", statusErr);
-      uploadWarning = t.errors.generic;
-    }
-  }
-
-  // 9. Revalidar rutas
+  // 8. Revalidar rutas
   revalidatePath("/admin/products");
   revalidatePath("/shop");
   revalidatePath("/");
 
-  // 10. Si hubo advertencias de fotos o colores sin fotos, devolver el warning con el productId
-  if (uploadWarning) {
+  // 9. Si el producto quedó en borrador por faltar imágenes o hubo advertencia
+  if (result.warning === "MISSING_COLOR_IMAGES" || result.missingColors.length > 0) {
     return {
-      warning: uploadWarning,
-      productId: createdProductId,
+      warning: format(t.warnings.colorsMissingImages, {
+        colors: result.missingColors.join(", "),
+      }),
+      productId: result.product.id,
     };
   }
 
-  // 11. Redirigir a la ficha del producto creado
-  redirect(`/admin/products/${createdProductId}`);
+  // 10. Redirigir a la ficha del producto creado
+  redirect(`/admin/products/${result.product.id}`);
 }
