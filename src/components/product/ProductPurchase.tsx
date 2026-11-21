@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
+import { useMemo, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 
@@ -82,38 +82,35 @@ export function ProductPurchase({
   // For products with colors, track size across color switches
   const [selectedSize, setSelectedSize] = useState<string>(() => {
     if (!isColorProduct || !selectedColor) return "";
-    const firstWithStock = selectedColor.variants.find(
+    const firstAvailable = selectedColor.variants.find(
       (v) => !isVariantSoldOut(v),
     );
-    return (firstWithStock ?? selectedColor.variants[0])?.size ?? "";
+    return firstAvailable ? firstAvailable.size : "";
   });
 
-  const prevColorIdRef = useRef<string | null>(selectedColor?.id ?? null);
-  useEffect(() => {
-    if (!selectedColor) return;
-    if (prevColorIdRef.current !== selectedColor.id) {
-      prevColorIdRef.current = selectedColor.id;
-      setSelectedSize((prevSize) => {
-        // If current size exists in new color, preserve it
-        const match = selectedColor.variants.find((v) => v.size === prevSize);
-        if (match) {
-          return prevSize;
-        }
-        // Otherwise choose the first available (in stock, or first)
-        const firstAvailable = selectedColor.variants.find(
-          (v) => !isVariantSoldOut(v),
-        );
-        return (firstAvailable ?? selectedColor.variants[0])?.size ?? "";
-      });
+  const [prevColorId, setPrevColorId] = useState<string | null>(
+    selectedColor?.id ?? null,
+  );
+
+  if (selectedColor && selectedColor.id !== prevColorId) {
+    setPrevColorId(selectedColor.id);
+    const match = selectedColor.variants.find((v) => v.size === selectedSize);
+    if (match && !isVariantSoldOut(match)) {
+      // Conserva la talla elegida SOLO si en el nuevo color esta disponible
+    } else {
+      // Si no, elige la primera talla disponible de ese color;
+      // solo si el color esta agotado entero queda sin talla disponible
+      const firstAvailable = selectedColor.variants.find(
+        (v) => !isVariantSoldOut(v),
+      );
+      setSelectedSize(firstAvailable ? firstAvailable.size : "");
     }
-  }, [selectedColor]);
+  }
 
   const activeColorVariant = useMemo(() => {
-    if (!selectedColor) return null;
+    if (!selectedColor || !selectedSize) return null;
     return (
-      selectedColor.variants.find((v) => v.size === selectedSize) ??
-      selectedColor.variants.find((v) => !isVariantSoldOut(v)) ??
-      selectedColor.variants[0]
+      selectedColor.variants.find((v) => v.size === selectedSize) ?? null
     );
   }, [selectedColor, selectedSize]);
 

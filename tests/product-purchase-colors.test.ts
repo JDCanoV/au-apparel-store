@@ -66,6 +66,31 @@ describe("ProductPurchase with colors", () => {
         },
       ],
     },
+    {
+      id: "color-vino",
+      name: "Vino",
+      hex: "#722F37",
+      position: 2,
+      priceCents: 6995,
+      compareAtPriceCents: null,
+      imageIds: ["img-wine-1"],
+      variants: [
+        {
+          id: "v-vino-s",
+          size: "S",
+          stockAvailable: 0,
+          trackInventory: true,
+          allowBackorder: false,
+        },
+        {
+          id: "v-vino-m",
+          size: "M",
+          stockAvailable: 3,
+          trackInventory: true,
+          allowBackorder: false,
+        },
+      ],
+    },
   ];
 
   it("renders color swatches radiogroup with proper accessibility", () => {
@@ -153,5 +178,31 @@ describe("ProductPurchase with colors", () => {
     expect(html).toContain("$39.95");
     expect(html).toContain("Standard");
     expect(html).toContain("Add to cart");
+  });
+
+  it("selects first available size when entering with a color whose first size is depleted", () => {
+    const html = renderToStaticMarkup(
+      React.createElement(ProductPurchase, {
+        variants: [],
+        rates: null,
+        t: productMessages.es.purchase,
+        colors: sampleColors,
+        selectedColorId: "color-vino",
+      }),
+    );
+
+    expect(html).toContain("Color:");
+    expect(html).toContain("Vino");
+    expect(html).toContain("$69.95");
+
+    // Size S is depleted: disabled, line-through
+    expect(html).toMatch(/<button[^>]*disabled=""[^>]*><span>S<\/span>/);
+
+    // Size M is available and selected by default: aria-checked="true", not disabled
+    expect(html).toMatch(/<button[^>]*aria-checked="true"[^>]*><span>M<\/span>/);
+
+    // Add to cart button is enabled with 'Agregar al carrito', not 'Agotado'
+    expect(html).toContain("Agregar al carrito");
+    expect(html).not.toMatch(/<button[^>]*disabled[^>]*>Agotado<\/button>/);
   });
 });
