@@ -295,15 +295,20 @@ export function NewProductColorsSection({
             </div>
 
             <div>
-              <label className="block text-xs font-semibold uppercase tracking-wider text-ink mb-1.5">
-                {t.fields.priceLabel} <span className="text-red-600">*</span>
-              </label>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label
+                    htmlFor={`color-price-${colorBlock.id}`}
+                    className="block text-xs font-semibold uppercase tracking-wider text-ink mb-1.5"
+                  >
+                    {t.colors.priceLabel} <span className="text-red-600">*</span>
+                  </label>
                 <div className="relative">
                   <span className="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3 text-sm text-muted">
                     $
                   </span>
                   <input
+                    id={`color-price-${colorBlock.id}`}
                     type="text"
                     required
                     inputMode="decimal"
@@ -315,11 +320,20 @@ export function NewProductColorsSection({
                     className="w-full min-h-[44px] rounded-md border border-line bg-white pl-8 pr-3 py-2 text-sm text-ink font-mono focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand"
                   />
                 </div>
+                </div>
+                <div>
+                  <label
+                    htmlFor={`color-compare-${colorBlock.id}`}
+                    className="block text-xs font-semibold uppercase tracking-wider text-ink mb-1.5"
+                  >
+                    {t.colors.compareAtPriceLabel}
+                  </label>
                 <div className="relative">
                   <span className="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3 text-sm text-muted">
                     $
                   </span>
                   <input
+                    id={`color-compare-${colorBlock.id}`}
                     type="text"
                     inputMode="decimal"
                     value={colorBlock.compareAtPrice}
@@ -333,6 +347,7 @@ export function NewProductColorsSection({
                     }
                     className="w-full min-h-[44px] rounded-md border border-line bg-white pl-8 pr-3 py-2 text-sm text-ink font-mono focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand"
                   />
+                </div>
                 </div>
               </div>
             </div>
