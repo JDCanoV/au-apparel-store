@@ -9,6 +9,7 @@ import {
   uploadProductImageAction,
   type AdminProductImageActionState,
 } from "@/actions/admin-product-images";
+import { setImageColorAction } from "@/actions/admin-product-colors";
 import type { AdminCatalogMessages } from "@/lib/i18n/messages/admin-catalog";
 import { publicImageUrl } from "@/lib/product-images";
 
@@ -18,15 +19,17 @@ export interface ProductImageData {
   storagePath: string;
   altText: string | null;
   position: number;
+  colorValueId?: string | null;
 }
 
 interface ProductImagesProps {
   productId: string;
   images: ProductImageData[];
+  colors?: Array<{ id: string; name: string; hex: string | null }>;
   t: AdminCatalogMessages;
 }
 
-export function ProductImages({ productId, images, t }: ProductImagesProps) {
+export function ProductImages({ productId, images, colors, t }: ProductImagesProps) {
   const formRef = useRef<HTMLFormElement>(null);
   const [isTransitionPending, startTransition] = useTransition();
   const [actionError, setActionError] = useState<string | null>(null);
@@ -60,6 +63,20 @@ export function ProductImages({ productId, images, t }: ProductImagesProps) {
     setActionError(null);
     startTransition(async () => {
       const res = await deleteProductImageAction(imageId);
+      if (res?.error) {
+        setActionError(res.error);
+      }
+    });
+  };
+
+  const handleColorChange = (imageId: string, val: string) => {
+    setActionError(null);
+    startTransition(async () => {
+      const res = await setImageColorAction({
+        productId,
+        imageId,
+        colorValueId: val === "" ? null : val,
+      });
       if (res?.error) {
         setActionError(res.error);
       }
@@ -135,6 +152,31 @@ export function ProductImages({ productId, images, t }: ProductImagesProps) {
                       </span>
                     )}
                   </p>
+
+                  {colors && colors.length > 0 && (
+                    <div className="mt-2 border-t border-line pt-2">
+                      <label
+                        htmlFor={`image-color-select-${img.id}`}
+                        className="block text-2xs font-semibold uppercase tracking-wider text-muted mb-1"
+                      >
+                        {t.productImages.colorSelectorLabel}
+                      </label>
+                      <select
+                        id={`image-color-select-${img.id}`}
+                        defaultValue={img.colorValueId ?? ""}
+                        disabled={isTransitionPending}
+                        onChange={(e) => handleColorChange(img.id, e.target.value)}
+                        className="w-full min-h-[36px] rounded border border-line bg-white px-2 py-1 text-xs text-ink focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer"
+                      >
+                        <option value="">{t.productImages.noColor}</option>
+                        {colors.map((c) => (
+                          <option key={c.id} value={c.id}>
+                            {c.name}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  )}
 
                   <div className="mt-2.5 flex items-center justify-between border-t border-line pt-2 text-xs">
                     <div className="flex items-center gap-1">
@@ -217,6 +259,31 @@ export function ProductImages({ productId, images, t }: ProductImagesProps) {
               className="mt-1 block min-h-[44px] w-full rounded-md border border-line bg-white px-3 py-2 text-xs text-ink shadow-xs file:mr-3 file:rounded file:border-0 file:bg-brand file:px-3 file:py-1.5 file:text-xs file:font-semibold file:text-white hover:file:bg-brand-hover disabled:opacity-50"
             />
           </div>
+
+          {colors && colors.length > 0 && (
+            <div>
+              <label
+                htmlFor="upload-color-select"
+                className="block text-xs font-medium uppercase tracking-wider text-muted"
+              >
+                {t.productImages.colorSelectorLabel}
+              </label>
+              <select
+                id="upload-color-select"
+                name="colorValueId"
+                disabled={isPending}
+                defaultValue=""
+                className="mt-1 block min-h-[44px] w-full max-w-xs rounded-md border border-line bg-white px-3 py-2 text-xs text-ink shadow-xs focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand disabled:opacity-50 cursor-pointer"
+              >
+                <option value="">{t.productImages.noColor}</option>
+                {colors.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
 
           <details className="group text-xs">
             <summary className="cursor-pointer font-medium text-muted hover:text-ink">

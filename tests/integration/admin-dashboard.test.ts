@@ -142,7 +142,7 @@ describe.skipIf(!url)(
           lowStockThreshold: 2,
         });
 
-        const results = await getLowStockVariants({ db, limit: 100 });
+        const results = await getLowStockVariants({ db, limit: 500 });
         const variantIds = results.map((r) => r.variantId);
 
         // In-stock item must not be included
@@ -212,7 +212,7 @@ describe.skipIf(!url)(
         });
         await adjustStock(tx, untrackedVariant.variantId, -10);
 
-        const results = await getLowStockVariants({ db, limit: 100 });
+        const results = await getLowStockVariants({ db, limit: 500 });
         const variantIds = results.map((r) => r.variantId);
 
         expect(variantIds).not.toContain(draftProd.variantId);
