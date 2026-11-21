@@ -102,7 +102,7 @@ export async function ProductCard({ product, rates, t }: ProductCardProps) {
           )}
           {product.colors && product.colors.length > 0 && (
             <div
-              className="mt-1 flex items-center justify-center gap-1"
+              className="mt-2 flex items-center justify-center gap-1.5"
               aria-label={
                 product.colors.length === 1
                   ? (messages.colorsAvailableSingle ??
@@ -113,13 +113,13 @@ export async function ProductCard({ product, rates, t }: ProductCardProps) {
               {product.colors.slice(0, 4).map((c) => (
                 <span
                   key={c.id}
-                  className="h-2.5 w-2.5 rounded-full border border-black/15 shadow-2xs"
+                  className="h-4 w-4 rounded-full border border-black/20"
                   style={{ backgroundColor: c.hex ?? "#E5E5E5" }}
                   aria-hidden="true"
                 />
               ))}
               {product.colors.length > 4 && (
-                <span className="text-[10px] text-muted font-medium" aria-hidden="true">
+                <span className="text-[11px] font-medium leading-none text-muted" aria-hidden="true">
                   +{product.colors.length - 4}
                 </span>
               )}
