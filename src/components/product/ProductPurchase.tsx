@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState, useTransition } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 
@@ -10,6 +10,7 @@ import type { FxRates } from "@/lib/fx";
 import { format } from "@/lib/i18n/format";
 import type { ProductMessages } from "@/lib/i18n/messages/product";
 import { formatAud } from "@/lib/money";
+import type { ProductColorItem, ProductColorVariantItem } from "@/lib/product-colors";
 
 export interface VariantData {
   id: string;
@@ -28,9 +29,16 @@ export interface ProductPurchaseProps {
   variants: VariantData[];
   rates: FxRates | null;
   t: ProductMessages["purchase"];
+  colors?: ProductColorItem[];
+  selectedColorId?: string;
+  onSelectColor?: (colorId: string) => void;
 }
 
-function isVariantSoldOut(variant: VariantData): boolean {
+function isVariantSoldOut(variant: {
+  trackInventory: boolean;
+  allowBackorder: boolean;
+  stockAvailable: number | null;
+}): boolean {
   return (
     variant.trackInventory &&
     !variant.allowBackorder &&
@@ -38,7 +46,15 @@ function isVariantSoldOut(variant: VariantData): boolean {
   );
 }
 
-function getMaxQuantity(variant: VariantData): number {
+function isColorSoldOut(c: ProductColorItem): boolean {
+  return c.variants.length > 0 && c.variants.every((v) => isVariantSoldOut(v));
+}
+
+function getMaxQuantity(variant: {
+  trackInventory: boolean;
+  allowBackorder: boolean;
+  stockAvailable: number | null;
+}): number {
   if (variant.trackInventory && !variant.allowBackorder) {
     const available = variant.stockAvailable ?? 0;
     return Math.min(10, Math.max(1, available));
@@ -46,10 +62,62 @@ function getMaxQuantity(variant: VariantData): number {
   return 10;
 }
 
-export function ProductPurchase({ variants, rates, t }: ProductPurchaseProps) {
+export function ProductPurchase({
+  variants,
+  rates,
+  t,
+  colors,
+  selectedColorId,
+  onSelectColor,
+}: ProductPurchaseProps) {
   const router = useRouter();
 
-  // Select first in-stock variant if available, otherwise first variant
+  const isColorProduct = Boolean(colors && colors.length > 0);
+
+  const selectedColor = useMemo(() => {
+    if (!isColorProduct) return null;
+    return colors!.find((c) => c.id === selectedColorId) ?? colors![0];
+  }, [isColorProduct, colors, selectedColorId]);
+
+  // For products with colors, track size across color switches
+  const [selectedSize, setSelectedSize] = useState<string>(() => {
+    if (!isColorProduct || !selectedColor) return "";
+    const firstWithStock = selectedColor.variants.find(
+      (v) => !isVariantSoldOut(v),
+    );
+    return (firstWithStock ?? selectedColor.variants[0])?.size ?? "";
+  });
+
+  const prevColorIdRef = useRef<string | null>(selectedColor?.id ?? null);
+  useEffect(() => {
+    if (!selectedColor) return;
+    if (prevColorIdRef.current !== selectedColor.id) {
+      prevColorIdRef.current = selectedColor.id;
+      setSelectedSize((prevSize) => {
+        // If current size exists in new color, preserve it
+        const match = selectedColor.variants.find((v) => v.size === prevSize);
+        if (match) {
+          return prevSize;
+        }
+        // Otherwise choose the first available (in stock, or first)
+        const firstAvailable = selectedColor.variants.find(
+          (v) => !isVariantSoldOut(v),
+        );
+        return (firstAvailable ?? selectedColor.variants[0])?.size ?? "";
+      });
+    }
+  }, [selectedColor]);
+
+  const activeColorVariant = useMemo(() => {
+    if (!selectedColor) return null;
+    return (
+      selectedColor.variants.find((v) => v.size === selectedSize) ??
+      selectedColor.variants.find((v) => !isVariantSoldOut(v)) ??
+      selectedColor.variants[0]
+    );
+  }, [selectedColor, selectedSize]);
+
+  // For products without colors
   const initialVariant = useMemo(() => {
     return variants.find((v) => !isVariantSoldOut(v)) ?? variants[0];
   }, [variants]);
@@ -57,16 +125,17 @@ export function ProductPurchase({ variants, rates, t }: ProductPurchaseProps) {
   const [selectedVariantId, setSelectedVariantId] = useState<string>(
     initialVariant?.id ?? "",
   );
-  const [quantity, setQuantity] = useState<number>(1);
-  const [isPending, startTransition] = useTransition();
-  const [isAdded, setIsAdded] = useState<boolean>(false);
-  const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   const selectedVariant = useMemo(() => {
     return variants.find((v) => v.id === selectedVariantId) ?? variants[0];
   }, [variants, selectedVariantId]);
 
-  if (!selectedVariant) {
+  const [quantity, setQuantity] = useState<number>(1);
+  const [isPending, startTransition] = useTransition();
+  const [isAdded, setIsAdded] = useState<boolean>(false);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+
+  if (!isColorProduct && !selectedVariant) {
     return (
       <div className="rounded-md border border-line bg-surface p-4 text-xs text-muted">
         {t.outOfStock}
@@ -74,12 +143,35 @@ export function ProductPurchase({ variants, rates, t }: ProductPurchaseProps) {
     );
   }
 
-  const soldOut = isVariantSoldOut(selectedVariant);
-  const maxQty = getMaxQuantity(selectedVariant);
+  const colorSoldOut = selectedColor ? isColorSoldOut(selectedColor) : false;
+  const soldOut = isColorProduct
+    ? colorSoldOut || (activeColorVariant ? isVariantSoldOut(activeColorVariant) : true)
+    : selectedVariant
+      ? isVariantSoldOut(selectedVariant)
+      : true;
+
+  const maxQty = isColorProduct
+    ? activeColorVariant
+      ? getMaxQuantity(activeColorVariant)
+      : 10
+    : selectedVariant
+      ? getMaxQuantity(selectedVariant)
+      : 10;
 
   const handleSelectVariant = (variant: VariantData) => {
     if (isVariantSoldOut(variant)) return;
     setSelectedVariantId(variant.id);
+    setIsAdded(false);
+    setErrorMessage(null);
+    const newMax = getMaxQuantity(variant);
+    if (quantity > newMax) {
+      setQuantity(newMax);
+    }
+  };
+
+  const handleSelectSize = (variant: ProductColorVariantItem) => {
+    if (isVariantSoldOut(variant)) return;
+    setSelectedSize(variant.size);
     setIsAdded(false);
     setErrorMessage(null);
     const newMax = getMaxQuantity(variant);
@@ -101,12 +193,16 @@ export function ProductPurchase({ variants, rates, t }: ProductPurchaseProps) {
   };
 
   const handleAddToCart = () => {
-    if (soldOut || isPending) return;
+    const targetVariantId = isColorProduct
+      ? activeColorVariant?.id
+      : selectedVariant?.id;
+
+    if (!targetVariantId || soldOut || isPending) return;
 
     startTransition(async () => {
       try {
         setErrorMessage(null);
-        await addToCart(selectedVariant.id, quantity);
+        await addToCart(targetVariantId, quantity);
         setIsAdded(true);
         router.refresh();
       } catch (err) {
@@ -118,12 +214,31 @@ export function ProductPurchase({ variants, rates, t }: ProductPurchaseProps) {
     });
   };
 
-  const showLowStock =
-    selectedVariant.trackInventory &&
-    !selectedVariant.allowBackorder &&
-    selectedVariant.stockAvailable !== null &&
-    selectedVariant.stockAvailable > 0 &&
-    selectedVariant.stockAvailable <= 5;
+  const displayPriceCents = isColorProduct
+    ? selectedColor!.priceCents
+    : selectedVariant.priceCents;
+
+  const displayCompareAtCents = isColorProduct
+    ? selectedColor!.compareAtPriceCents
+    : selectedVariant.compareAtCents;
+
+  const showLowStock = isColorProduct
+    ? activeColorVariant &&
+      activeColorVariant.trackInventory &&
+      !activeColorVariant.allowBackorder &&
+      activeColorVariant.stockAvailable !== null &&
+      activeColorVariant.stockAvailable > 0 &&
+      activeColorVariant.stockAvailable <= 5
+    : selectedVariant &&
+      selectedVariant.trackInventory &&
+      !selectedVariant.allowBackorder &&
+      selectedVariant.stockAvailable !== null &&
+      selectedVariant.stockAvailable > 0 &&
+      selectedVariant.stockAvailable <= 5;
+
+  const availableStockCount = isColorProduct
+    ? activeColorVariant?.stockAvailable ?? 0
+    : selectedVariant?.stockAvailable ?? 0;
 
   return (
     <div className="space-y-6">
@@ -131,56 +246,145 @@ export function ProductPurchase({ variants, rates, t }: ProductPurchaseProps) {
       <div className="space-y-1">
         <div className="flex items-baseline gap-3">
           <span className="font-display text-3xl font-semibold tracking-tight text-ink">
-            {formatAud(selectedVariant.priceCents)}
+            {formatAud(displayPriceCents)}
           </span>
-          {selectedVariant.compareAtCents &&
-            selectedVariant.compareAtCents > selectedVariant.priceCents && (
+          {displayCompareAtCents &&
+            displayCompareAtCents > displayPriceCents && (
               <span className="text-sm text-subtle line-through">
-                {formatAud(selectedVariant.compareAtCents)}
+                {formatAud(displayCompareAtCents)}
               </span>
             )}
         </div>
-        <ReferencePrice cents={selectedVariant.priceCents} rates={rates} />
+        <ReferencePrice cents={displayPriceCents} rates={rates} />
       </div>
 
-      {/* Variant selector: pills */}
-      {variants.length > 0 && (
+      {/* Color swatches row if color product */}
+      {isColorProduct && colors && selectedColor && (
         <div className="space-y-2">
-          <label className="block text-xs font-medium uppercase tracking-wider text-muted">
-            {t.variant}
-          </label>
-          <div className="flex flex-wrap gap-2" role="radiogroup" aria-label={t.variant}>
-            {variants.map((v) => {
-              const isSelected = v.id === selectedVariant.id;
-              const vSoldOut = isVariantSoldOut(v);
-
+          <div className="flex items-center gap-1.5">
+            <span className="text-xs font-medium uppercase tracking-wider text-muted">
+              {t.color}:
+            </span>
+            <span className="text-xs font-medium text-ink">
+              {selectedColor.name}
+            </span>
+          </div>
+          <div
+            className="flex flex-wrap items-center gap-1"
+            role="radiogroup"
+            aria-label={t.color}
+          >
+            {colors.map((c) => {
+              const isSelected = c.id === selectedColor.id;
+              const isColorDepleted = isColorSoldOut(c);
               return (
                 <button
-                  key={v.id}
+                  key={c.id}
                   type="button"
                   role="radio"
                   aria-checked={isSelected}
-                  aria-disabled={vSoldOut}
-                  disabled={vSoldOut}
-                  onClick={() => handleSelectVariant(v)}
-                  className={`inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-full px-4 py-2 text-xs font-medium transition-all ${
-                    isSelected
-                      ? "bg-brand text-white shadow-xs"
-                      : vSoldOut
-                        ? "cursor-not-allowed border border-line bg-surface text-muted line-through opacity-50"
-                        : "border border-line bg-white text-ink hover:border-brand"
-                  }`}
+                  aria-label={
+                    isColorDepleted ? `${c.name} - ${t.soldOut}` : c.name
+                  }
+                  onClick={() => {
+                    onSelectColor?.(c.id);
+                    setIsAdded(false);
+                    setErrorMessage(null);
+                  }}
+                  className="relative flex h-11 w-11 items-center justify-center rounded-full focus:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 cursor-pointer"
                 >
-                  <span>{v.title}</span>
-                  {vSoldOut && (
-                    <span className="sr-only"> - {t.soldOut}</span>
-                  )}
+                  <span
+                    className={`relative h-7 w-7 rounded-full border border-black/15 transition-all flex items-center justify-center overflow-hidden ${
+                      isSelected ? "ring-2 ring-brand ring-offset-2" : ""
+                    } ${isColorDepleted ? "opacity-50" : ""}`}
+                    style={{ backgroundColor: c.hex ?? "#E5E5E5" }}
+                  >
+                    {isColorDepleted && (
+                      <svg
+                        className="absolute inset-0 h-full w-full stroke-ink/70"
+                        viewBox="0 0 28 28"
+                        aria-hidden="true"
+                      >
+                        <line x1="2" y1="26" x2="26" y2="2" strokeWidth="1.5" />
+                      </svg>
+                    )}
+                  </span>
                 </button>
               );
             })}
           </div>
         </div>
       )}
+
+      {/* Variant / Size selector: pills */}
+      <div className="space-y-2">
+        <label className="block text-xs font-medium uppercase tracking-wider text-muted">
+          {isColorProduct ? t.size : t.variant}
+        </label>
+        <div
+          className="flex flex-wrap gap-2"
+          role="radiogroup"
+          aria-label={isColorProduct ? t.size : t.variant}
+        >
+          {isColorProduct && selectedColor
+            ? selectedColor.variants.map((v) => {
+                const isSelected = v.size === selectedSize;
+                const vSoldOut = isVariantSoldOut(v);
+
+                return (
+                  <button
+                    key={v.id}
+                    type="button"
+                    role="radio"
+                    aria-checked={isSelected}
+                    aria-disabled={vSoldOut}
+                    disabled={vSoldOut}
+                    onClick={() => handleSelectSize(v)}
+                    className={`inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-full px-4 py-2 text-xs font-medium transition-all ${
+                      isSelected
+                        ? "bg-brand text-white shadow-xs"
+                        : vSoldOut
+                          ? "cursor-not-allowed border border-line bg-surface text-muted line-through opacity-50"
+                          : "border border-line bg-white text-ink hover:border-brand cursor-pointer"
+                    }`}
+                  >
+                    <span>{v.size}</span>
+                    {vSoldOut && (
+                      <span className="sr-only"> - {t.soldOut}</span>
+                    )}
+                  </button>
+                );
+              })
+            : variants.map((v) => {
+                const isSelected = v.id === selectedVariant.id;
+                const vSoldOut = isVariantSoldOut(v);
+
+                return (
+                  <button
+                    key={v.id}
+                    type="button"
+                    role="radio"
+                    aria-checked={isSelected}
+                    aria-disabled={vSoldOut}
+                    disabled={vSoldOut}
+                    onClick={() => handleSelectVariant(v)}
+                    className={`inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-full px-4 py-2 text-xs font-medium transition-all ${
+                      isSelected
+                        ? "bg-brand text-white shadow-xs"
+                        : vSoldOut
+                          ? "cursor-not-allowed border border-line bg-surface text-muted line-through opacity-50"
+                          : "border border-line bg-white text-ink hover:border-brand cursor-pointer"
+                    }`}
+                  >
+                    <span>{v.title}</span>
+                    {vSoldOut && (
+                      <span className="sr-only"> - {t.soldOut}</span>
+                    )}
+                  </button>
+                );
+              })}
+        </div>
+      </div>
 
       {/* Stock indicators */}
       <div>
@@ -193,7 +397,7 @@ export function ProductPurchase({ variants, rates, t }: ProductPurchaseProps) {
             <span className="h-1.5 w-1.5 rounded-full bg-amber-500 animate-pulse" />
             <span>
               {format(t.onlyLeft, {
-                count: selectedVariant.stockAvailable ?? 0,
+                count: availableStockCount,
               })}
             </span>
           </span>
@@ -217,7 +421,7 @@ export function ProductPurchase({ variants, rates, t }: ProductPurchaseProps) {
             onClick={handleDecreaseQuantity}
             disabled={quantity <= 1 || soldOut || isPending}
             aria-label={t.decreaseQuantity}
-            className="flex h-11 w-11 items-center justify-center text-ink hover:bg-surface disabled:cursor-not-allowed disabled:opacity-30 transition-colors"
+            className="flex h-11 w-11 items-center justify-center text-ink hover:bg-surface disabled:cursor-not-allowed disabled:opacity-30 transition-colors cursor-pointer"
           >
             <span className="text-lg leading-none">−</span>
           </button>
@@ -232,7 +436,7 @@ export function ProductPurchase({ variants, rates, t }: ProductPurchaseProps) {
             onClick={handleIncreaseQuantity}
             disabled={quantity >= maxQty || soldOut || isPending}
             aria-label={t.increaseQuantity}
-            className="flex h-11 w-11 items-center justify-center text-ink hover:bg-surface disabled:cursor-not-allowed disabled:opacity-30 transition-colors"
+            className="flex h-11 w-11 items-center justify-center text-ink hover:bg-surface disabled:cursor-not-allowed disabled:opacity-30 transition-colors cursor-pointer"
           >
             <span className="text-lg leading-none">+</span>
           </button>
@@ -244,10 +448,15 @@ export function ProductPurchase({ variants, rates, t }: ProductPurchaseProps) {
         <button
           type="button"
           onClick={handleAddToCart}
-          disabled={soldOut || isPending || !selectedVariant}
-          className="flex min-h-[44px] w-full items-center justify-center rounded-md bg-brand py-3 px-6 text-sm font-medium text-white shadow-xs transition-colors hover:bg-brand-hover disabled:cursor-not-allowed disabled:opacity-50"
+          disabled={
+            soldOut ||
+            isPending ||
+            (!isColorProduct && !selectedVariant) ||
+            (isColorProduct && !activeColorVariant)
+          }
+          className="flex min-h-[44px] w-full items-center justify-center rounded-md bg-brand py-3 px-6 text-sm font-medium text-white shadow-xs transition-colors hover:bg-brand-hover disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer"
         >
-          {isPending ? t.adding : soldOut ? t.outOfStock : t.addToCart}
+          {isPending ? t.adding : soldOut ? t.soldOut : t.addToCart}
         </button>
 
         {/* Added state feedback */}

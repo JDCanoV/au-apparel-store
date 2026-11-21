@@ -2,10 +2,10 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { and, eq } from "drizzle-orm";
+import { z } from "zod";
 
 import { BackLink } from "@/components/product/BackLink";
-import { ProductGallery } from "@/components/product/ProductGallery";
-import { ProductPurchase } from "@/components/product/ProductPurchase";
+import { ProductColorView } from "@/components/product/ProductColorView";
 import { getDb } from "@/lib/db";
 import { inventory, productImages, products, variants } from "@/lib/db/schema";
 import { isDbConfigured } from "@/lib/env";
@@ -13,6 +13,7 @@ import { getFxRates } from "@/lib/fx";
 import { format } from "@/lib/i18n/format";
 import { productMessages } from "@/lib/i18n/messages/product";
 import { getLocale } from "@/lib/i18n/server";
+import { getProductColorData } from "@/lib/product-colors";
 import { getStoreSettings } from "@/lib/store-settings";
 import { buildWhatsAppLink } from "@/lib/whatsapp";
 
@@ -46,10 +47,16 @@ export async function generateMetadata({
 
 export default async function ProductDetailPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ slug: string }>;
+  searchParams?: Promise<{ color?: string }>;
 }) {
   const { slug } = await params;
+  const resolvedSearchParams = searchParams ? await searchParams : undefined;
+  const colorQuery = resolvedSearchParams?.color;
+  const parsedColor = colorQuery ? z.string().uuid().safeParse(colorQuery) : null;
+  const initialColorId = parsedColor?.success ? parsedColor.data : undefined;
 
   if (!isDbConfigured) {
     notFound();
@@ -105,13 +112,16 @@ export default async function ProductDetailPage({
     .where(eq(productImages.product_id, product.id))
     .orderBy(productImages.position, productImages.created_at);
 
-  // 4. Store settings for whatsapp_number
+  // 4. Fetch color domain data in ONE query
+  const colorData = await getProductColorData(db, product.id);
+
+  // 5. Store settings for whatsapp_number
   const storeSettings = await getStoreSettings();
 
-  // 5. Rates
+  // 6. Rates
   const rates = await getFxRates();
 
-  // 6. Locale & i18n
+  // 7. Locale & i18n
   const locale = await getLocale();
   const t = productMessages[locale];
 
@@ -142,95 +152,85 @@ export default async function ProductDetailPage({
         </span>
       </nav>
 
-      {/* 2 columnas desktop (md+), 1 columna móvil */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-8 lg:gap-14 items-start">
-        {/* Izquierda: galería */}
-        <div className="w-full">
-          <ProductGallery
-            images={images}
-            productTitle={product.title}
-            t={t.gallery}
-          />
-        </div>
-
-        {/* Derecha (sticky top): información del producto y compra */}
-        <div className="w-full space-y-6 md:sticky md:top-24">
+      <ProductColorView
+        productTitle={product.title}
+        images={images}
+        variants={variantRows}
+        colorData={colorData}
+        rates={rates}
+        t={t}
+        initialColorId={initialColorId}
+        header={
           <div className="space-y-2">
             <h1 className="font-display text-2xl lg:text-3xl font-medium uppercase tracking-wide text-ink">
               {product.title}
             </h1>
           </div>
-
-          <ProductPurchase
-            variants={variantRows}
-            rates={rates}
-            t={t.purchase}
-          />
-
-          {whatsAppLink && (
-            <a
-              href={whatsAppLink}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="flex min-h-[44px] w-full items-center justify-center gap-2 rounded-md border border-brand py-3 px-4 text-center text-sm font-medium text-brand transition-colors hover:bg-brand/5"
+        }
+      >
+        {whatsAppLink && (
+          <a
+            href={whatsAppLink}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="flex min-h-[44px] w-full items-center justify-center gap-2 rounded-md border border-brand py-3 px-4 text-center text-sm font-medium text-brand transition-colors hover:bg-brand/5"
+          >
+            <svg
+              className="h-4 w-4 fill-current shrink-0"
+              viewBox="0 0 24 24"
+              aria-hidden="true"
             >
-              <svg
-                className="h-4 w-4 fill-current shrink-0"
-                viewBox="0 0 24 24"
-                aria-hidden="true"
-              >
-                <path d="M.057 24l1.687-6.163c-1.041-1.804-1.588-3.849-1.587-5.946.003-6.556 5.338-11.891 11.893-11.891 3.181.001 6.167 1.24 8.413 3.488 2.245 2.248 3.481 5.236 3.48 8.414-.003 6.557-5.338 11.892-11.893 11.892-1.99-.001-3.951-.5-5.688-1.448l-6.305 1.654zm6.597-3.807c1.676.995 3.276 1.591 5.392 1.592 5.448 0 9.886-4.434 9.889-9.885.002-5.462-4.415-9.89-9.881-9.892-5.452 0-9.887 4.434-9.889 9.884-.001 2.225.651 3.891 1.746 5.634l-.999 3.648 3.842-.981zm11.387-5.464c-.074-.124-.272-.198-.57-.347-.297-.149-1.758-.868-2.031-.967-.272-.099-.47-.149-.669.149-.198.297-.768.967-.941 1.165-.173.198-.347.223-.644.074-.297-.149-1.255-.462-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.297-.347.446-.521.151-.172.2-.296.3-.495.099-.198.05-.372-.025-.521-.075-.148-.669-1.611-.916-2.206-.242-.579-.487-.501-.669-.51l-.57-.01c-.198 0-.52.074-.792.372s-1.04 1.016-1.04 2.479 1.065 2.876 1.213 3.074c.149.198 2.095 3.2 5.076 4.487.709.306 1.263.489 1.694.626.712.226 1.36.194 1.872.118.571-.085 1.758-.719 2.006-1.413.248-.695.248-1.29.173-1.414z" />
-              </svg>
-              <span>{t.whatsapp.askOnWhatsApp}</span>
-            </a>
-          )}
+              <path d="M.057 24l1.687-6.163c-1.041-1.804-1.588-3.849-1.587-5.946.003-6.556 5.338-11.891 11.893-11.891 3.181.001 6.167 1.24 8.413 3.488 2.245 2.248 3.481 5.236 3.48 8.414-.003 6.557-5.338 11.892-11.893 11.892-1.99-.001-3.951-.5-5.688-1.448l-6.305 1.654zm6.597-3.807c1.676.995 3.276 1.591 5.392 1.592 5.448 0 9.886-4.434 9.889-9.885.002-5.462-4.415-9.89-9.881-9.892-5.452 0-9.887 4.434-9.889 9.884-.001 2.225.651 3.891 1.746 5.634l-.999 3.648 3.842-.981zm11.387-5.464c-.074-.124-.272-.198-.57-.347-.297-.149-1.758-.868-2.031-.967-.272-.099-.47-.149-.669.149-.198.297-.768.967-.941 1.165-.173.198-.347.223-.644.074-.297-.149-1.255-.462-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.297-.347.446-.521.151-.172.2-.296.3-.495.099-.198.05-.372-.025-.521-.075-.148-.669-1.611-.916-2.206-.242-.579-.487-.501-.669-.51l-.57-.01c-.198 0-.52.074-.792.372s-1.04 1.016-1.04 2.479 1.065 2.876 1.213 3.074c.149.198 2.095 3.2 5.076 4.487.709.306 1.263.489 1.694.626.712.226 1.36.194 1.872.118.571-.085 1.758-.719 2.006-1.413.248-.695.248-1.29.173-1.414z" />
+            </svg>
+            <span>{t.whatsapp.askOnWhatsApp}</span>
+          </a>
+        )}
 
-          {/* Acordeones con <details>: Description y Shipping & payment */}
-          <div className="border-t border-line divide-y divide-line pt-2">
-            <details className="group py-4" open>
-              <summary className="flex cursor-pointer items-center justify-between font-display text-xs font-medium uppercase tracking-wider text-ink list-none min-h-[44px]">
-                <span>{t.details.descriptionTitle}</span>
-                <span className="text-muted transition-transform duration-200 group-open:rotate-180">
-                  <svg
-                    className="h-4 w-4"
-                    fill="none"
-                    viewBox="0 0 24 24"
-                    stroke="currentColor"
-                    strokeWidth={2}
-                    aria-hidden="true"
-                  >
-                    <path strokeLinecap="round" strokeLinejoin="round" d="M19 9l-7 7-7-7" />
-                  </svg>
-                </span>
-              </summary>
-              <div className="pt-2 text-sm text-muted whitespace-pre-line leading-relaxed">
-                {product.description || t.details.noDescription}
-              </div>
-            </details>
+        {/* Acordeones con <details>: Description y Shipping & payment */}
+        <div className="border-t border-line divide-y divide-line pt-2">
+          <details className="group py-4" open>
+            <summary className="flex cursor-pointer items-center justify-between font-display text-xs font-medium uppercase tracking-wider text-ink list-none min-h-[44px]">
+              <span>{t.details.descriptionTitle}</span>
+              <span className="text-muted transition-transform duration-200 group-open:rotate-180">
+                <svg
+                  className="h-4 w-4"
+                  fill="none"
+                  viewBox="0 0 24 24"
+                  stroke="currentColor"
+                  strokeWidth={2}
+                  aria-hidden="true"
+                >
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M19 9l-7 7-7-7" />
+                </svg>
+              </span>
+            </summary>
+            <div className="pt-2 text-sm text-muted whitespace-pre-line leading-relaxed">
+              {product.description || t.details.noDescription}
+            </div>
+          </details>
 
-            <details className="group py-4">
-              <summary className="flex cursor-pointer items-center justify-between font-display text-xs font-medium uppercase tracking-wider text-ink list-none min-h-[44px]">
-                <span>{t.details.shippingPaymentTitle}</span>
-                <span className="text-muted transition-transform duration-200 group-open:rotate-180">
-                  <svg
-                    className="h-4 w-4"
-                    fill="none"
-                    viewBox="0 0 24 24"
-                    stroke="currentColor"
-                    strokeWidth={2}
-                    aria-hidden="true"
-                  >
-                    <path strokeLinecap="round" strokeLinejoin="round" d="M19 9l-7 7-7-7" />
-                  </svg>
-                </span>
-              </summary>
-              <div className="pt-2 text-sm text-muted leading-relaxed">
-                {t.details.shippingPaymentContent}
-              </div>
-            </details>
-          </div>
+          <details className="group py-4">
+            <summary className="flex cursor-pointer items-center justify-between font-display text-xs font-medium uppercase tracking-wider text-ink list-none min-h-[44px]">
+              <span>{t.details.shippingPaymentTitle}</span>
+              <span className="text-muted transition-transform duration-200 group-open:rotate-180">
+                <svg
+                  className="h-4 w-4"
+                  fill="none"
+                  viewBox="0 0 24 24"
+                  stroke="currentColor"
+                  strokeWidth={2}
+                  aria-hidden="true"
+                >
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M19 9l-7 7-7-7" />
+                </svg>
+              </span>
+            </summary>
+            <div className="pt-2 text-sm text-muted leading-relaxed">
+              {t.details.shippingPaymentContent}
+            </div>
+          </details>
         </div>
-      </div>
+      </ProductColorView>
     </div>
   );
 }
