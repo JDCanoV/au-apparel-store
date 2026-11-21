@@ -10,6 +10,7 @@ import { orderMessages } from "../src/lib/i18n/messages/order";
 import { productMessages } from "../src/lib/i18n/messages/product";
 import { format } from "../src/lib/i18n/format";
 import {
+  createColoredProductForE2E,
   expireOrder,
   expireOverdueOrders,
   getProductVariant,
@@ -37,12 +38,25 @@ test.afterAll(async () => {
   await sql.end();
 });
 
+async function selectProductVariant(page: Page, variant: TrackedVariant): Promise<void> {
+  if (variant.title.includes(" / ")) {
+    const [colorName, sizeName] = variant.title.split(" / ");
+    const colorRadio = page.getByRole("radio", { name: colorName, exact: true });
+    if (await colorRadio.isVisible()) {
+      await colorRadio.click();
+    }
+    await page.getByRole("radio", { name: sizeName, exact: true }).click();
+  } else {
+    await page.getByRole("radio", { name: variant.title, exact: true }).click();
+  }
+}
+
 async function placeTransferOrder(
   page: Page,
   variant: TrackedVariant,
 ): Promise<{ id: string; ref: string }> {
   await page.goto(`/shop/${variant.product_slug}`);
-  await page.getByRole("radio", { name: variant.title, exact: true }).click();
+  await selectProductVariant(page, variant);
   await page.getByRole("button", { name: productMessages.en.purchase.addToCart }).click();
   await expect(page.getByText(productMessages.en.purchase.added)).toBeVisible();
 
@@ -196,7 +210,7 @@ test("pedido cubierto 100% con tarjeta de regalo queda pagado", async ({ page })
 
   // Agregar al carrito
   await page.goto(`/shop/${variant.product_slug}`);
-  await page.getByRole("radio", { name: variant.title, exact: true }).click();
+  await selectProductVariant(page, variant);
   await page.getByRole("button", { name: productMessages.en.purchase.addToCart }).click();
   await expect(page.getByText(productMessages.en.purchase.added)).toBeVisible();
 
@@ -255,7 +269,7 @@ test("pedido parcial con tarjeta de regalo muestra Total a transferir", async ({
 
   // Agregar al carrito
   await page.goto(`/shop/${variant.product_slug}`);
-  await page.getByRole("radio", { name: variant.title, exact: true }).click();
+  await selectProductVariant(page, variant);
   await page.getByRole("button", { name: productMessages.en.purchase.addToCart }).click();
   await expect(page.getByText(productMessages.en.purchase.added)).toBeVisible();
 
@@ -297,4 +311,34 @@ test("pedido parcial con tarjeta de regalo muestra Total a transferir", async ({
 
   // Las instrucciones bancarias están visibles para la parte restante
   await expect(page.getByText(orderMessages.en.bank.title)).toBeVisible();
+});
+
+test("producto con colores: elegir color cambia precio y tallas y el carrito muestra Color / talla", async ({ page }) => {
+  const coloredProduct = await createColoredProductForE2E();
+
+  await page.goto(`/shop/${coloredProduct.slug}`);
+
+  // Initial color is Arena ($45.00)
+  await expect(page.getByText("$45.00")).toBeVisible();
+  await expect(page.getByText("Arena")).toBeVisible();
+
+  // Click color "Negro"
+  await page.getByRole("radio", { name: "Negro", exact: true }).click();
+
+  // Price changes to Negro's price ($65.00)
+  await expect(page.getByText("$65.00")).toBeVisible();
+  await expect(page.getByText("Negro")).toBeVisible();
+
+  // Select size "M"
+  await page.getByRole("radio", { name: "M", exact: true }).click();
+
+  // Add to cart
+  await page.getByRole("button", { name: productMessages.en.purchase.addToCart }).click();
+  await expect(page.getByText(productMessages.en.purchase.added)).toBeVisible();
+
+  // Go to cart
+  await page.goto("/cart");
+
+  // Cart displays variant title in format "Color / talla"
+  await expect(page.getByText(/Negro \/ M/)).toBeVisible();
 });
