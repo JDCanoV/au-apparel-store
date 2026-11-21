@@ -29,8 +29,61 @@ export interface ShopCategory {
 
 export interface GetActiveProductCardsOptions {
   limit?: number;
+  offset?: number;
   categorySlug?: string;
   db?: CatalogDb;
+}
+
+export interface CountActiveProductsOptions {
+  categorySlug?: string;
+  db?: CatalogDb;
+}
+
+/**
+ * Retorna las condiciones SQL base para productos activos,
+ * filtrando opcionalmente por categoría activa si categorySlug está presente.
+ */
+function buildActiveProductConditions(categorySlug?: string) {
+  const conditions = [eq(products.status, "active")];
+
+  if (categorySlug) {
+    conditions.push(
+      sql`exists (
+        select 1
+        from ${productCategories}
+        inner join ${categories} on ${categories.id} = ${productCategories.category_id}
+        where ${productCategories.product_id} = ${products.id}
+          and ${categories.slug} = ${categorySlug}
+          and ${categories.is_active} = true
+      )`,
+    );
+  }
+
+  return conditions;
+}
+
+/**
+ * Cuenta la cantidad total de productos activos que coinciden con el filtro
+ * (y categoría activa si viene categorySlug).
+ */
+export async function countActiveProducts(
+  options: CountActiveProductsOptions = {},
+): Promise<number> {
+  if (!isDbConfigured && !options.db) {
+    return 0;
+  }
+
+  const db = options.db ?? getDb();
+  const conditions = buildActiveProductConditions(options.categorySlug);
+
+  const [row] = await db
+    .select({
+      count: sql<number>`count(*)::int`,
+    })
+    .from(products)
+    .where(and(...conditions));
+
+  return row?.count ?? 0;
 }
 
 /**
@@ -102,8 +155,10 @@ export async function getActiveCategoryBySlug(
  * y su imagen de portada, sin problema de N+1 queries.
  *
  * - Si `categorySlug` está presente: filtra únicamente a productos que pertenezcan a esa categoría activa.
- * - Si `limit` está presente: ordena por `published_at DESC NULLS LAST` y luego `title ASC`.
- * - Sin `limit`: conserva el orden actual de /shop (`title ASC`, `variants.position ASC`).
+ * - Si `limit` está presente: ordena por `published_at DESC NULLS LAST`, `title ASC`, `id ASC`.
+ * - Sin `limit`: conserva el orden actual de /shop (`title ASC`, `id ASC`).
+ * - Si `offset` está presente: salta los primeros N productos.
+ * - Las consultas de variantes, fotos y colores solo para los IDs de la página.
  */
 export async function getActiveProductCards(
   options: GetActiveProductCardsOptions = {},
@@ -113,84 +168,63 @@ export async function getActiveProductCards(
   }
 
   const db = options.db ?? getDb();
-  const { limit, categorySlug } = options;
+  const { limit, offset, categorySlug } = options;
 
-  const conditions = [eq(products.status, "active")];
+  const conditions = buildActiveProductConditions(categorySlug);
 
-  if (categorySlug) {
-    conditions.push(
-      sql`exists (
-        select 1
-        from ${productCategories}
-        inner join ${categories} on ${categories.id} = ${productCategories.category_id}
-        where ${productCategories.product_id} = ${products.id}
-          and ${categories.slug} = ${categorySlug}
-          and ${categories.is_active} = true
-      )`,
-    );
-  }
+  const baseOrder =
+    limit !== undefined
+      ? [
+          sql`${products.published_at} desc nulls last`,
+          products.title,
+          products.id,
+        ]
+      : [products.title, products.id];
 
-  const baseQuery = db
+  const productQuery = db
     .select({
-      productId: products.id,
-      productSlug: products.slug,
-      productTitle: products.title,
+      id: products.id,
+      slug: products.slug,
+      title: products.title,
       publishedAt: products.published_at,
-      priceCents: variants.price_cents,
-      compareAtCents: variants.compare_at_price_cents,
-      stockAvailable: inventory.stock_available,
-      trackInventory: variants.track_inventory,
-      allowBackorder: variants.allow_backorder,
     })
     .from(products)
-    .innerJoin(variants, eq(variants.product_id, products.id))
-    .leftJoin(inventory, eq(inventory.variant_id, variants.id))
-    .where(and(...conditions));
+    .where(and(...conditions))
+    .orderBy(...baseOrder);
 
-  const rows = await (limit !== undefined
-    ? baseQuery.orderBy(
-        sql`${products.published_at} desc nulls last`,
-        products.title,
-        variants.position,
+  const productRows = await (limit !== undefined
+    ? offset !== undefined && offset > 0
+      ? productQuery.limit(limit).offset(offset)
+      : productQuery.limit(limit)
+    : offset !== undefined && offset > 0
+      ? productQuery.offset(offset)
+      : productQuery);
+
+  if (productRows.length === 0) {
+    return [];
+  }
+
+  const productIds = productRows.map((p) => p.id);
+
+  const [variantRows, imageRows, colorRows] = await Promise.all([
+    db
+      .select({
+        productId: variants.product_id,
+        priceCents: variants.price_cents,
+        compareAtCents: variants.compare_at_price_cents,
+        stockAvailable: inventory.stock_available,
+        trackInventory: variants.track_inventory,
+        allowBackorder: variants.allow_backorder,
+      })
+      .from(variants)
+      .leftJoin(inventory, eq(inventory.variant_id, variants.id))
+      .where(
+        and(
+          inArray(variants.product_id, productIds),
+          eq(variants.status, "active"),
+        ),
       )
-    : baseQuery.orderBy(products.title, variants.position));
-
-  if (rows.length === 0) {
-    return [];
-  }
-
-  const grouped = new Map<string, ProductCardData>();
-  for (const row of rows) {
-    let entry = grouped.get(row.productId);
-    if (!entry) {
-      if (limit !== undefined && grouped.size >= limit) {
-        continue;
-      }
-      entry = {
-        id: row.productId,
-        slug: row.productSlug,
-        title: row.productTitle,
-        publishedAt: row.publishedAt,
-        primaryImage: null,
-        variants: [],
-      };
-      grouped.set(row.productId, entry);
-    }
-    entry.variants.push({
-      priceCents: row.priceCents,
-      compareAtCents: row.compareAtCents,
-      stockAvailable: row.stockAvailable,
-      trackInventory: row.trackInventory,
-      allowBackorder: row.allowBackorder,
-    });
-  }
-
-  const productIds = Array.from(grouped.keys());
-  if (productIds.length === 0) {
-    return [];
-  }
-
-  const [imageRows, colorRows] = await Promise.all([
+      .orderBy(variants.product_id, variants.position, variants.id),
     db
       .select({
         productId: productImages.product_id,
@@ -238,6 +272,32 @@ export async function getActiveProductCards(
       .orderBy(productOptions.product_id, productOptionValues.position),
   ]);
 
+  const grouped = new Map<string, ProductCardData>();
+  for (const row of productRows) {
+    grouped.set(row.id, {
+      id: row.id,
+      slug: row.slug,
+      title: row.title,
+      publishedAt: row.publishedAt,
+      primaryImage: null,
+      variants: [],
+      colors: [],
+    });
+  }
+
+  for (const v of variantRows) {
+    const entry = grouped.get(v.productId);
+    if (entry) {
+      entry.variants.push({
+        priceCents: v.priceCents,
+        compareAtCents: v.compareAtCents,
+        stockAvailable: v.stockAvailable,
+        trackInventory: v.trackInventory,
+        allowBackorder: v.allowBackorder,
+      });
+    }
+  }
+
   const primaryImages = new Map<
     string,
     { storagePath: string; altText: string | null }
@@ -251,23 +311,22 @@ export async function getActiveProductCards(
     }
   }
 
-  const colorsByProduct = new Map<string, ProductCardColorItem[]>();
   for (const c of colorRows) {
-    let list = colorsByProduct.get(c.productId);
-    if (!list) {
-      list = [];
-      colorsByProduct.set(c.productId, list);
+    const entry = grouped.get(c.productId);
+    if (entry) {
+      if (!entry.colors) {
+        entry.colors = [];
+      }
+      entry.colors.push({
+        id: c.id,
+        name: c.name,
+        hex: c.hex,
+      });
     }
-    list.push({
-      id: c.id,
-      name: c.name,
-      hex: c.hex,
-    });
   }
 
   for (const [productId, product] of grouped) {
     product.primaryImage = primaryImages.get(productId) ?? null;
-    product.colors = colorsByProduct.get(productId) ?? [];
   }
 
   return Array.from(grouped.values());
