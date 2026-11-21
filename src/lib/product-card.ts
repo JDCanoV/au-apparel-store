@@ -10,6 +10,12 @@ export interface ProductVariantItem {
   allowBackorder: boolean;
 }
 
+export interface ProductCardColorItem {
+  id: string;
+  name: string;
+  hex: string | null;
+}
+
 export interface ProductCardData {
   id: string;
   slug: string;
@@ -17,6 +23,7 @@ export interface ProductCardData {
   publishedAt?: Date | string | null;
   primaryImage?: { storagePath: string; altText: string | null } | null;
   variants: ProductVariantItem[];
+  colors?: ProductCardColorItem[];
 }
 
 /**

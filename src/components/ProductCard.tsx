@@ -3,6 +3,7 @@ import Link from "next/link";
 
 import { ReferencePrice } from "@/components/ReferencePrice";
 import type { FxRates } from "@/lib/fx";
+import { format } from "@/lib/i18n/format";
 import { shopMessages, type ShopMessages } from "@/lib/i18n/messages/shop";
 import { getLocale } from "@/lib/i18n/server";
 import { formatAud } from "@/lib/money";
@@ -98,6 +99,31 @@ export async function ProductCard({ product, rates, t }: ProductCardProps) {
               rates={rates}
               className="mt-0.5 text-[11px] text-muted"
             />
+          )}
+          {product.colors && product.colors.length > 0 && (
+            <div
+              className="mt-1 flex items-center justify-center gap-1"
+              aria-label={
+                product.colors.length === 1
+                  ? (messages.colorsAvailableSingle ??
+                    format(messages.colorsAvailable, { count: 1 }))
+                  : format(messages.colorsAvailable, { count: product.colors.length })
+              }
+            >
+              {product.colors.slice(0, 4).map((c) => (
+                <span
+                  key={c.id}
+                  className="h-2.5 w-2.5 rounded-full border border-black/15 shadow-2xs"
+                  style={{ backgroundColor: c.hex ?? "#E5E5E5" }}
+                  aria-hidden="true"
+                />
+              ))}
+              {product.colors.length > 4 && (
+                <span className="text-[10px] text-muted font-medium" aria-hidden="true">
+                  +{product.colors.length - 4}
+                </span>
+              )}
+            </div>
           )}
         </div>
       </Link>
