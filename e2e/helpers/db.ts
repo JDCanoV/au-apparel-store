@@ -80,6 +80,13 @@ export async function expireOverdueOrders(): Promise<void> {
   await sql`select expire_unpaid_orders()`;
 }
 
+/** Archives products by IDs so they do not remain active in the store after tests. */
+export async function archiveProducts(ids: string[]): Promise<void> {
+  const uniqueIds = Array.from(new Set(ids.filter(Boolean)));
+  if (uniqueIds.length === 0) return;
+  await sql`update products set status = 'archived' where id = any(${uniqueIds})`;
+}
+
 export interface IssuedGiftCard {
   id: string;
   code: string;
