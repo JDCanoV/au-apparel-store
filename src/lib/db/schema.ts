@@ -145,8 +145,15 @@ export const productOptionValues = pgTable(
       .references(() => productOptions.id, { onDelete: "cascade" }),
     value: text("value").notNull(),
     position: integer("position").notNull().default(0),
+    swatch_hex: text("swatch_hex"),
   },
-  (t) => [uniqueIndex("product_option_values_option_value_key").on(t.option_id, t.value)],
+  (t) => [
+    uniqueIndex("product_option_values_option_value_key").on(t.option_id, t.value),
+    check(
+      "product_option_values_swatch_hex_check",
+      sql`${t.swatch_hex} is null or ${t.swatch_hex} ~ '^#[0-9A-F]{6}$'`,
+    ),
+  ],
 );
 
 export const variants = pgTable(
@@ -201,12 +208,18 @@ export const productImages = pgTable(
     variant_id: uuid("variant_id").references(() => variants.id, {
       onDelete: "set null",
     }),
+    color_value_id: uuid("color_value_id").references(() => productOptionValues.id, {
+      onDelete: "set null",
+    }),
     storage_path: text("storage_path").notNull(),
     alt_text: text("alt_text"),
     position: integer("position").notNull().default(0),
     created_at: createdAt(),
   },
-  (t) => [index("product_images_product_idx").on(t.product_id, t.position)],
+  (t) => [
+    index("product_images_product_idx").on(t.product_id, t.position),
+    index("product_images_color_value_idx").on(t.color_value_id),
+  ],
 );
 
 export const productCategories = pgTable(
@@ -869,3 +882,7 @@ export type StoreSettings = typeof storeSettings.$inferSelect;
 export type GiftCard = typeof giftCards.$inferSelect;
 export type GiftCardHold = typeof giftCardHolds.$inferSelect;
 export type GiftCardTransaction = typeof giftCardTransactions.$inferSelect;
+export type ProductOption = typeof productOptions.$inferSelect;
+export type ProductOptionValue = typeof productOptionValues.$inferSelect;
+export type ProductImage = typeof productImages.$inferSelect;
+export type VariantOptionValue = typeof variantOptionValues.$inferSelect;
