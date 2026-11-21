@@ -21,6 +21,9 @@ const en = {
     thumbnailAria: "View image {index} of {total}",
     imageCounter: "{current} / {total}",
     noImage: "No image available",
+    carousel: "carousel",
+    previousImage: "Previous image",
+    nextImage: "Next image",
   },
   details: {
     descriptionTitle: "Description",
@@ -58,6 +61,9 @@ const es: typeof en = {
     thumbnailAria: "Ver imagen {index} de {total}",
     imageCounter: "{current} / {total}",
     noImage: "Sin imagen disponible",
+    carousel: "carrusel",
+    previousImage: "Imagen anterior",
+    nextImage: "Imagen siguiente",
   },
   details: {
     descriptionTitle: "Descripción",
