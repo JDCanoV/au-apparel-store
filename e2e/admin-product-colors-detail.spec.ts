@@ -4,7 +4,9 @@ import { adminCatalogMessages } from "../src/lib/i18n/messages/admin-catalog";
 import { adminNavMessages } from "../src/lib/i18n/messages/admin-nav";
 import { adminOrdersMessages } from "../src/lib/i18n/messages/admin-orders";
 import { adminProductNewMessages } from "../src/lib/i18n/messages/admin-product-new";
-import { expireOverdueOrders } from "./helpers/db";
+import { archiveProducts, expireOverdueOrders } from "./helpers/db";
+
+const createdProductIds: string[] = [];
 
 // Buffer PNG 1x1 válido
 const TINY_PNG_BUFFER = Buffer.from(
@@ -22,6 +24,10 @@ test.beforeEach(async ({ context }) => {
       path: "/",
     },
   ]);
+});
+
+test.afterAll(async () => {
+  await archiveProducts(createdProductIds);
 });
 
 async function loginAdmin(page: Page) {
@@ -48,6 +54,7 @@ test("admin colors detail: convertir producto, agregar color con foto, ajustar s
 
   await page.waitForURL(/\/admin\/products\/[0-9a-f-]{36}$/);
   const productId = page.url().split("/").pop()!;
+  createdProductIds.push(productId);
 
   // 2. Verificar que se muestra el botón para convertir a producto con colores
   const convertBtn = page.getByRole("button", {

@@ -10,6 +10,7 @@ import { orderMessages } from "../src/lib/i18n/messages/order";
 import { productMessages } from "../src/lib/i18n/messages/product";
 import { format } from "../src/lib/i18n/format";
 import {
+  archiveProducts,
   createColoredProductForE2E,
   expireOrder,
   expireOverdueOrders,
@@ -21,6 +22,8 @@ import {
   sql,
   type TrackedVariant,
 } from "./helpers/db";
+
+const createdProductIds: string[] = [];
 
 test.beforeEach(async ({ context }) => {
   await expireOverdueOrders();
@@ -35,7 +38,11 @@ test.beforeEach(async ({ context }) => {
 });
 
 test.afterAll(async () => {
-  await sql.end();
+  try {
+    await archiveProducts(createdProductIds);
+  } finally {
+    await sql.end();
+  }
 });
 
 async function selectProductVariant(page: Page, variant: TrackedVariant): Promise<void> {
@@ -116,6 +123,7 @@ test("transfer order: reserve on checkout, commit when admin confirms payment", 
 
     await page.waitForURL(/\/admin\/products\/[0-9a-f-]{36}$/);
     const createdId = page.url().split("/").pop()!;
+    createdProductIds.push(createdId);
     return { productId: createdId };
   });
 
@@ -315,6 +323,7 @@ test("pedido parcial con tarjeta de regalo muestra Total a transferir", async ({
 
 test("producto con colores: elegir color cambia precio y tallas y el carrito muestra Color / talla", async ({ page }) => {
   const coloredProduct = await createColoredProductForE2E();
+  createdProductIds.push(coloredProduct.productId);
 
   // 1. Visitar ficha de producto (Arena: solo S disponible; Negro: solo M disponible)
   await page.goto(`/shop/${coloredProduct.slug}`);
