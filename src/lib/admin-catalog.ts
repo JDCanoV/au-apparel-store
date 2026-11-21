@@ -11,7 +11,7 @@ export type AdminCatalogTx = Parameters<Parameters<AdminCatalogDb["transaction"]
 /**
  * Domain error for catalog operations in the admin panel.
  */
-export type KnownCatalogErrorCode =
+export type CatalogErrorCode =
   | "TITLE_REQUIRED"
   | "SLUG_INVALID"
   | "STATUS_INVALID"
@@ -29,10 +29,7 @@ export type KnownCatalogErrorCode =
   | "ADMIN_ID_REQUIRED"
   | "VARIANT_ID_REQUIRED"
   | "STOCK_ADJUSTMENT_INVALID"
-  | "STOCK_LESS_THAN_RESERVED";
-
-export type CatalogErrorCode =
-  | KnownCatalogErrorCode
+  | "STOCK_LESS_THAN_RESERVED"
   | "EXISTING_COLOR_REQUIRED"
   | "COLOR_IMAGE_REQUIRED"
   | "COLOR_REQUIRED"
@@ -46,10 +43,10 @@ export type CatalogErrorCode =
   | "IMAGE_NOT_FOUND"
   | "IMAGE_COLOR_MISMATCH";
 
-export class CatalogError<T extends CatalogErrorCode = KnownCatalogErrorCode> extends Error {
+export class CatalogError extends Error {
   constructor(
     message: string,
-    readonly code: T,
+    readonly code: CatalogErrorCode,
     options?: ErrorOptions,
   ) {
     super(message, options);
