@@ -28,18 +28,19 @@ export function ProductGallery({ images, productTitle, t }: ProductGalleryProps)
 
   // Compare image IDs to detect list changes
   const imageIds = images.map((img) => img.id).join(",");
-  const prevImageIdsRef = useRef(imageIds);
+  const [prevImageIds, setPrevImageIds] = useState(imageIds);
+
+  if (prevImageIds !== imageIds) {
+    setPrevImageIds(imageIds);
+    setSelectedIndex(0);
+  }
 
   useEffect(() => {
-    if (prevImageIdsRef.current !== imageIds) {
-      prevImageIdsRef.current = imageIds;
-      setSelectedIndex(0);
-      if (carouselRef.current) {
-        carouselRef.current.scrollLeft = 0;
-      }
-      if (thumbnailListRef.current) {
-        thumbnailListRef.current.scrollTop = 0;
-      }
+    if (carouselRef.current) {
+      carouselRef.current.scrollLeft = 0;
+    }
+    if (thumbnailListRef.current) {
+      thumbnailListRef.current.scrollTop = 0;
     }
   }, [imageIds]);
 
@@ -192,10 +193,12 @@ export function ProductGallery({ images, productTitle, t }: ProductGalleryProps)
 
         <div className="relative aspect-[3/4] flex-1 overflow-hidden rounded-md border border-line bg-surface">
           <Image
+            key={currentImage.id}
             src={publicImageUrl(currentImage.storagePath)}
             alt={currentImage.altText || productTitle}
             fill
             priority={selectedIndex === 0}
+            loading={selectedIndex === 0 ? "eager" : undefined}
             sizes="(max-width: 1024px) 50vw, 600px"
             className="object-cover transition-opacity duration-300"
           />
@@ -261,11 +264,13 @@ export function ProductGallery({ images, productTitle, t }: ProductGalleryProps)
                 className="relative min-w-full aspect-[3/4] snap-center shrink-0 overflow-hidden"
               >
                 <Image
+                  key={img.id}
                   src={publicImageUrl(img.storagePath)}
                   alt={img.altText || `${productTitle} - ${idx + 1}`}
                   fill
                   priority={idx === 0}
-                  sizes="100vw"
+                  loading={idx === 0 ? "eager" : undefined}
+                  sizes="(max-width: 767px) 100vw, 1px"
                   className="object-cover"
                 />
               </div>
