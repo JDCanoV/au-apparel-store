@@ -413,9 +413,9 @@ export async function createProductWithColors(
 
 export interface AddColorToProductParams {
   productId: string;
-  name: string;
-  hex: string;
-  priceCents: number;
+  name?: string;
+  hex?: string;
+  priceCents?: number;
   compareAtPriceCents?: number | null;
   stockBySize?: Record<string, number>;
   adminId: string;
@@ -440,8 +440,19 @@ export async function addColorToProduct(
     existingVariantsColor,
   }: AddColorToProductParams,
 ): Promise<AddColorToProductResult> {
-  const { cleanName, normHex } = validateColorNameAndHex(name, hex);
-  validatePrice(priceCents, compareAtPriceCents);
+  const hasNewColor = Boolean(name?.trim());
+  let cleanName = "";
+  let normHex = "";
+
+  if (hasNewColor) {
+    const validated = validateColorNameAndHex(name!, hex!);
+    cleanName = validated.cleanName;
+    normHex = validated.normHex;
+    validatePrice(priceCents ?? -1, compareAtPriceCents);
+  } else if (!existingVariantsColor) {
+    throw new CatalogError("El nombre del color es obligatorio", "COLOR_NAME_REQUIRED");
+  }
+
   const cleanAdminId = adminId?.trim();
   if (!cleanAdminId) throw new CatalogError("El identificador del admin es obligatorio", "ADMIN_ID_REQUIRED");
 
@@ -454,20 +465,22 @@ export async function addColorToProduct(
 
     const existingVariants = await tx.select().from(variants).where(eq(variants.product_id, productId)).orderBy(asc(variants.position));
 
+    let existingColorVal: schema.ProductOptionValue | undefined;
+
     if (!colorOption) {
       if (existingVariants.length > 0) {
         if (!existingVariantsColor?.name?.trim() || !existingVariantsColor?.hex) {
           throw new CatalogError("Debe especificar el color para las variantes existentes", "EXISTING_COLOR_REQUIRED");
         }
         const { cleanName: existingName, normHex: existingHex } = validateColorNameAndHex(existingVariantsColor.name, existingVariantsColor.hex);
-        if (existingName.toLowerCase() === cleanName.toLowerCase()) {
+        if (hasNewColor && existingName.toLowerCase() === cleanName.toLowerCase()) {
           throw new CatalogError("No puede haber colores repetidos", "COLOR_NAME_CONFLICT");
         }
 
         [colorOption] = await tx.insert(productOptions).values({ product_id: productId, name: COLOR_OPTION_NAME, position: 0 }).returning();
         if (!sizeOption) [sizeOption] = await tx.insert(productOptions).values({ product_id: productId, name: SIZE_OPTION_NAME, position: 1 }).returning();
 
-        const [existingColorVal] = await tx.insert(productOptionValues).values({
+        [existingColorVal] = await tx.insert(productOptionValues).values({
           option_id: colorOption.id,
           value: existingName,
           position: 0,
@@ -496,6 +509,13 @@ export async function addColorToProduct(
         [colorOption] = await tx.insert(productOptions).values({ product_id: productId, name: COLOR_OPTION_NAME, position: 0 }).returning();
         if (!sizeOption) [sizeOption] = await tx.insert(productOptions).values({ product_id: productId, name: SIZE_OPTION_NAME, position: 1 }).returning();
       }
+    }
+
+    if (!hasNewColor) {
+      return {
+        colorValueId: existingColorVal?.id ?? "",
+        variants: existingVariants,
+      };
     }
 
     const existingColorValues = await tx.select().from(productOptionValues).where(eq(productOptionValues.option_id, colorOption!.id)).orderBy(asc(productOptionValues.position));
@@ -527,7 +547,7 @@ export async function addColorToProduct(
         colorValueId: newColorVal.id,
         sizeName: s.value,
         sizeValueId: s.id,
-        priceCents,
+        priceCents: priceCents!,
         compareAtPriceCents,
         position: nextPos++,
         quantity: stockBySize?.[s.value] ?? 0,
@@ -833,6 +853,8 @@ export interface ProductColorVariantItem {
   id: string;
   size: string;
   stockAvailable: number;
+  stockOnHand?: number;
+  stockReserved?: number;
   trackInventory: boolean;
   allowBackorder: boolean;
 }
@@ -900,6 +922,8 @@ export async function getProductColorData(
       allow_backorder: variants.allow_backorder,
       position: variants.position,
       stock_available: inventory.stock_available,
+      stock_on_hand: inventory.stock_on_hand,
+      stock_reserved: inventory.stock_reserved,
     })
     .from(variants)
     .leftJoin(inventory, eq(inventory.variant_id, variants.id))
@@ -946,6 +970,8 @@ export async function getProductColorData(
           id: v.id,
           size: sizeName,
           stockAvailable: v.stock_available ?? 0,
+          stockOnHand: v.stock_on_hand ?? 0,
+          stockReserved: v.stock_reserved ?? 0,
           trackInventory: v.track_inventory,
           allowBackorder: v.allow_backorder,
         };

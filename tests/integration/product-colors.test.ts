@@ -377,6 +377,41 @@ describe.skipIf(!url)(
         expect(invNew28[0].stock_on_hand).toBe(3);
       }));
 
+    it("conversión de producto viejo (sin opción Color): permite convertir SOLO con existingVariantsColor sin agregar un segundo color", () =>
+      inTx(async (tx) => {
+        const db = createTestDb(tx);
+        const adminId = await getAdminId(tx);
+
+        const oldProduct = await createFullProduct(db, {
+          title: "Top Básico Tirantes",
+          priceCents: 3500,
+          compareAtPriceCents: 4500,
+          sizes: [
+            { size: "S", quantity: 6 },
+            { size: "M", quantity: 9 },
+          ],
+          adminId,
+        });
+
+        const convertResult = await addColorToProduct(db, {
+          productId: oldProduct.product.id,
+          adminId,
+          existingVariantsColor: {
+            name: "Crudo",
+            hex: "#F5F2EB",
+          },
+        });
+
+        expect(convertResult.colorValueId).toBeDefined();
+
+        const colorData = await getProductColorData(db, oldProduct.product.id);
+        expect(colorData.colors).toHaveLength(1);
+        expect(colorData.colors[0].name).toBe("Crudo");
+        expect(colorData.colors[0].variants).toHaveLength(2);
+        expect(colorData.colors[0].variants[0].stockOnHand).toBe(6);
+        expect(colorData.colors[0].variants[1].stockOnHand).toBe(9);
+      }));
+
     it("addSizeToColoredProduct crea una variante por cada color activo con el precio de ese color", () =>
       inTx(async (tx) => {
         const db = createTestDb(tx);

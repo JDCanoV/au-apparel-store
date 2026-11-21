@@ -247,7 +247,7 @@ describe.skipIf(!url)(
         >`select delta, reason, note, created_by::text
           from inventory_movements
           where variant_id = ${variant.id}
-          order by created_at asc`;
+          order by created_at asc, id asc`;
 
         expect(movements).toHaveLength(2);
         expect(movements[0].delta).toBe(5);
@@ -416,7 +416,7 @@ describe.skipIf(!url)(
         expect(inv.stock_on_hand).toBe(3);
 
         movements = await tx<{ delta: number; reason: string }[]>`
-          select delta, reason from inventory_movements where variant_id = ${variant.id} order by created_at asc`;
+          select delta, reason from inventory_movements where variant_id = ${variant.id} order by created_at asc, id asc`;
         expect(movements).toHaveLength(2);
         expect(movements[1].delta).toBe(-7);
 
@@ -431,7 +431,7 @@ describe.skipIf(!url)(
         expect(resSame.delta).toBe(0);
 
         movements = await tx<{ delta: number; reason: string }[]>`
-          select delta, reason from inventory_movements where variant_id = ${variant.id} order by created_at asc`;
+          select delta, reason from inventory_movements where variant_id = ${variant.id} order by created_at asc, id asc`;
         expect(movements).toHaveLength(2); // No new movement added!
 
         // 4) Menor que reservado: apartar 2 unidades y tratar de fijar a 1
