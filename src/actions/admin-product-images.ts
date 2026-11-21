@@ -89,6 +89,12 @@ export async function uploadProductImageAction(
       .optional()
       .or(z.literal(""))
       .transform((val) => val || undefined),
+    colorValueId: z
+      .string()
+      .uuid()
+      .optional()
+      .or(z.literal(""))
+      .transform((val) => (val ? val : undefined)),
   });
 
   const rawEntries = Object.fromEntries(formData.entries());
@@ -157,6 +163,7 @@ export async function uploadProductImageAction(
       storage_path: storagePath,
       alt_text: parsed.data.alt_text ?? null,
       position: nextPosition,
+      color_value_id: parsed.data.colorValueId ?? null,
     });
   } catch (dbError) {
     console.error(
