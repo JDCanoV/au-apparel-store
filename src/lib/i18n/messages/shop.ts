@@ -18,6 +18,16 @@ const en = {
   viewAllProducts: "View all products",
   categoryNotFoundNotice:
     "The selected category was not found or is unavailable. Showing all products.",
+  pagination: {
+    navAriaLabel: "Pagination",
+    previous: "Previous",
+    next: "Next",
+    page: "Page {page}",
+    pageTitle: "Page {page}",
+    pageOf: "Page {current} of {total}",
+    showingRange: "Showing {from}–{to} of {total} products",
+    showingAll: "Showing all {total} products",
+  },
   setup: {
     dbNotConfiguredTitle: "Catalog unavailable",
     dbNotConfiguredDesc:
@@ -48,6 +58,16 @@ const es: typeof en = {
   viewAllProducts: "Ver todos los productos",
   categoryNotFoundNotice:
     "La categoría seleccionada no existe o no está disponible. Mostrando todos los productos.",
+  pagination: {
+    navAriaLabel: "Paginación",
+    previous: "Anterior",
+    next: "Siguiente",
+    page: "Página {page}",
+    pageTitle: "Página {page}",
+    pageOf: "Página {current} de {total}",
+    showingRange: "Mostrando {from}–{to} de {total} productos",
+    showingAll: "Mostrando todos los {total} productos",
+  },
   setup: {
     dbNotConfiguredTitle: "Catálogo no disponible",
     dbNotConfiguredDesc:
