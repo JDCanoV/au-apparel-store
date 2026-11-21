@@ -1,7 +1,9 @@
 "use client";
 
-import { useActionState, useState } from "react";
+import { useActionState, useState, useTransition } from "react";
+import Image from "next/image";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 
 import {
   adjustStockAction,
@@ -12,6 +14,8 @@ import {
   upsertVariantAction,
   type AdminCatalogActionState,
 } from "@/actions/admin-catalog";
+import { convertToColorsAction } from "@/actions/admin-product-colors";
+import { ColorSwatchPicker } from "@/components/admin/ColorSwatchPicker";
 import { categoryDisplayName } from "@/lib/admin-categories";
 import { centsToPriceInput } from "@/lib/admin-catalog-form";
 import type { Locale } from "@/lib/i18n/config";
@@ -26,12 +30,14 @@ export interface ProductVisibilityControlProps {
   productId: string;
   status: "draft" | "active" | "archived" | string;
   t: AdminCatalogMessages;
+  missingColors?: string[];
 }
 
 export function ProductVisibilityControl({
   productId,
   status,
   t,
+  missingColors = [],
 }: ProductVisibilityControlProps) {
   const [state, formAction, isPending] = useActionState<
     AdminCatalogActionState,
@@ -114,6 +120,22 @@ export function ProductVisibilityControl({
           )}
         </div>
       </div>
+
+      {missingColors && missingColors.length > 0 && (
+        <div
+          className="mt-4 rounded-md border border-amber-200 bg-amber-50 p-3 text-xs text-amber-800"
+          role="alert"
+        >
+          <span className="font-semibold block mb-0.5">
+            ⚠️ {format(t.visibility.missingColorsNotice, {
+              colors: missingColors.join(", "),
+            })}
+          </span>
+          <span className="text-amber-700">
+            {t.colorsSection.missingPhotosNotice}
+          </span>
+        </div>
+      )}
 
       {state?.error && (
         <div
@@ -944,29 +966,414 @@ export function NewVariantForm({
 }
 
 // ---------------------------------------------------------------------------
+// 4b. Panel para Convertir Producto a Colores (existingVariantsColor)
+// ---------------------------------------------------------------------------
+export interface ConvertToColorsPanelProps {
+  productId: string;
+  variants: VariantItemData[];
+  locale: Locale;
+  t: AdminCatalogMessages;
+  onClose: () => void;
+}
+
+export function ConvertToColorsPanel({
+  productId,
+  variants,
+  locale,
+  t,
+  onClose,
+}: ConvertToColorsPanelProps) {
+  const router = useRouter();
+  const [existingName, setExistingName] = useState("");
+  const [existingHex, setExistingHex] = useState("#000000");
+
+  const [hasSecondColor, setHasSecondColor] = useState(false);
+  const [newColorName, setNewColorName] = useState("");
+  const [newColorHex, setNewColorHex] = useState("#FFFFFF");
+  const firstVariant = variants[0];
+  const [newColorPrice, setNewColorPrice] = useState(
+    firstVariant ? centsToPriceInput(firstVariant.priceCents) : "",
+  );
+  const [newColorCompareAtPrice, setNewColorCompareAtPrice] = useState(
+    firstVariant?.compareAtPriceCents
+      ? centsToPriceInput(firstVariant.compareAtPriceCents)
+      : "",
+  );
+  const [newColorStock, setNewColorStock] = useState<Record<string, number>>({});
+  const [newColorFiles, setNewColorFiles] = useState<File[]>([]);
+  const [previewUrls, setPreviewUrls] = useState<string[]>([]);
+
+  const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [isPending, startTransition] = useTransition();
+
+  const handleFilesChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    if (!e.target.files) return;
+    const added = Array.from(e.target.files);
+    const urls = added.map((f) => URL.createObjectURL(f));
+    setNewColorFiles((prev) => [...prev, ...added]);
+    setPreviewUrls((prev) => [...prev, ...urls]);
+    e.target.value = "";
+  };
+
+  const handleRemoveFile = (index: number) => {
+    setNewColorFiles((prev) => prev.filter((_, i) => i !== index));
+    setPreviewUrls((prev) => {
+      const u = prev[index];
+      if (u) URL.revokeObjectURL(u);
+      return prev.filter((_, i) => i !== index);
+    });
+  };
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    setError(null);
+    setNotice(null);
+
+    const formData = new FormData();
+    formData.append("productId", productId);
+    formData.append("existingColorName", existingName);
+    formData.append("existingColorHex", existingHex);
+
+    if (hasSecondColor && newColorName.trim()) {
+      formData.append("newColorName", newColorName);
+      formData.append("newColorHex", newColorHex);
+      formData.append("newColorPrice", newColorPrice);
+      if (newColorCompareAtPrice) {
+        formData.append("newColorCompareAtPrice", newColorCompareAtPrice);
+      }
+      formData.append("newColorStockBySize", JSON.stringify(newColorStock));
+      newColorFiles.forEach((f) => formData.append("photos", f));
+    }
+
+    startTransition(async () => {
+      const res = await convertToColorsAction(formData);
+      if (res?.error) {
+        setError(res.error);
+      } else {
+        setNotice(t.colorsSection.convertNotice);
+        router.refresh();
+        onClose();
+      }
+    });
+  };
+
+  return (
+    <div className="rounded-lg border border-line bg-surface/30 p-5 sm:p-6 shadow-xs space-y-5">
+      <div className="flex items-center justify-between border-b border-line pb-3">
+        <div>
+          <h3 className="text-xs font-semibold uppercase tracking-wider text-ink">
+            {t.colorsSection.convertTitle}
+          </h3>
+          <p className="mt-1 text-xs text-muted">
+            {t.colorsSection.convertHelp}
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={onClose}
+          className="flex min-h-[44px] min-w-[44px] items-center justify-center text-xs font-medium text-muted hover:text-ink cursor-pointer"
+        >
+          {t.colorsSection.close}
+        </button>
+      </div>
+
+      {error && (
+        <div
+          className="rounded-md border border-red-200 bg-red-50 p-3 text-xs text-red-700"
+          role="alert"
+        >
+          {error}
+        </div>
+      )}
+
+      {notice && (
+        <div
+          className="rounded-md border border-emerald-200 bg-emerald-50 p-3 text-xs text-emerald-800"
+          role="status"
+        >
+          {notice}
+        </div>
+      )}
+
+      <form onSubmit={handleSubmit} className="space-y-5">
+        {/* Color de las variantes existentes */}
+        <div className="space-y-4 rounded-md border border-line bg-white p-4">
+          <h4 className="text-xs font-semibold uppercase tracking-wider text-ink">
+            {t.colorsSection.existingColorName}
+          </h4>
+          <p className="text-xs text-muted">
+            {t.colorsSection.convertHelp}
+          </p>
+
+          <div className="max-w-sm">
+            <label
+              htmlFor="convert-existing-name"
+              className="block text-xs font-medium uppercase tracking-wider text-muted mb-1"
+            >
+              {t.colorsSection.nameLabel}
+            </label>
+            <input
+              id="convert-existing-name"
+              type="text"
+              required
+              placeholder={t.colorsSection.existingColorPlaceholder}
+              value={existingName}
+              onChange={(e) => setExistingName(e.target.value)}
+              className="block min-h-[44px] w-full rounded-md border border-line bg-white px-3 py-2 text-sm text-ink shadow-xs focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand"
+            />
+          </div>
+
+          <div>
+            <span className="block text-xs font-semibold uppercase tracking-wider text-muted mb-2">
+              {t.colorsSection.existingColorSwatch}
+            </span>
+            <ColorSwatchPicker
+              id="convert-existing-swatch"
+              value={existingHex}
+              onChange={setExistingHex}
+              locale={locale}
+            />
+          </div>
+        </div>
+
+        {/* Segundo color opcional */}
+        <div className="space-y-4 rounded-md border border-line bg-white p-4">
+          <label className="flex items-center gap-2 cursor-pointer">
+            <input
+              type="checkbox"
+              checked={hasSecondColor}
+              onChange={(e) => setHasSecondColor(e.target.checked)}
+              className="h-4 w-4 rounded border-line text-brand focus:ring-brand"
+            />
+            <span className="text-xs font-semibold uppercase tracking-wider text-ink">
+              {t.colorsSection.hasSecondColorPrompt}
+            </span>
+          </label>
+
+          {hasSecondColor && (
+            <div className="space-y-4 pt-3 border-t border-line">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                <div>
+                  <label
+                    htmlFor="convert-new-name"
+                    className="block text-xs font-medium uppercase tracking-wider text-muted mb-1"
+                  >
+                    {t.colorsSection.newColorName}
+                  </label>
+                  <input
+                    id="convert-new-name"
+                    type="text"
+                    required={hasSecondColor}
+                    placeholder={t.colorsSection.newColorNamePlaceholder}
+                    value={newColorName}
+                    onChange={(e) => setNewColorName(e.target.value)}
+                    className="block min-h-[44px] w-full rounded-md border border-line bg-white px-3 py-2 text-sm text-ink shadow-xs focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand"
+                  />
+                </div>
+
+                <div>
+                  <label
+                    htmlFor="convert-new-price"
+                    className="block text-xs font-medium uppercase tracking-wider text-muted mb-1"
+                  >
+                    {t.colorsSection.priceLabel}
+                  </label>
+                  <input
+                    id="convert-new-price"
+                    type="text"
+                    required={hasSecondColor}
+                    placeholder={t.colorsSection.pricePlaceholder}
+                    value={newColorPrice}
+                    onChange={(e) => setNewColorPrice(e.target.value)}
+                    className="block min-h-[44px] w-full rounded-md border border-line bg-white px-3 py-2 text-sm text-ink font-mono shadow-xs focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand"
+                  />
+                </div>
+
+                <div>
+                  <label
+                    htmlFor="convert-new-compare"
+                    className="block text-xs font-medium uppercase tracking-wider text-muted mb-1"
+                  >
+                    {t.colorsSection.compareAtPriceLabel}
+                  </label>
+                  <input
+                    id="convert-new-compare"
+                    type="text"
+                    placeholder={t.colorsSection.compareAtPricePlaceholder}
+                    value={newColorCompareAtPrice}
+                    onChange={(e) => setNewColorCompareAtPrice(e.target.value)}
+                    className="block min-h-[44px] w-full rounded-md border border-line bg-white px-3 py-2 text-sm text-ink font-mono shadow-xs focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <span className="block text-xs font-semibold uppercase tracking-wider text-muted mb-2">
+                  {t.colorsSection.newColorSwatch}
+                </span>
+                <ColorSwatchPicker
+                  id="convert-new-swatch"
+                  value={newColorHex}
+                  onChange={setNewColorHex}
+                  sourceFile={newColorFiles[0] ?? null}
+                  locale={locale}
+                />
+              </div>
+
+              {/* Fotos del segundo color */}
+              <div className="space-y-2">
+                <label className="block text-xs font-medium uppercase tracking-wider text-muted">
+                  {t.colorsSection.photosLabel}
+                </label>
+                {previewUrls.length > 0 && (
+                  <div className="flex flex-wrap gap-2.5">
+                    {previewUrls.map((url, idx) => (
+                      <div
+                        key={url}
+                        className="relative h-16 w-16 overflow-hidden rounded-md border border-line bg-surface"
+                      >
+                        <Image
+                          src={url}
+                          alt={`Preview ${idx + 1}`}
+                          fill
+                          unoptimized
+                          className="object-cover"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => handleRemoveFile(idx)}
+                          className="absolute top-1 right-1 h-5 w-5 rounded-full bg-black/70 text-white flex items-center justify-center text-2xs hover:bg-red-600 transition-colors"
+                        >
+                          ✕
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+                <div>
+                  <label className="inline-flex min-h-[40px] items-center justify-center rounded-md border border-dashed border-line bg-surface/20 px-3.5 py-1.5 text-xs font-semibold text-ink hover:border-brand transition-colors cursor-pointer gap-2">
+                    <span>📷</span>
+                    <span>{t.colorsSection.photosLabel}</span>
+                    <input
+                      type="file"
+                      multiple
+                      accept="image/jpeg,image/png,image/webp"
+                      onChange={handleFilesChange}
+                      className="sr-only"
+                    />
+                  </label>
+                </div>
+              </div>
+
+              {/* Stock por talla */}
+              {variants.length > 0 && (
+                <div className="space-y-2 border-t border-line pt-3">
+                  <span className="block text-xs font-medium uppercase tracking-wider text-muted">
+                    {t.colorsSection.stockBySizeTitle}
+                  </span>
+                  <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 md:grid-cols-6">
+                    {variants.map((v) => (
+                      <div key={v.id}>
+                        <label
+                          htmlFor={`stock-v-${v.id}`}
+                          className="block text-xs font-medium text-ink truncate text-center mb-1"
+                        >
+                          {v.title}
+                        </label>
+                        <input
+                          id={`stock-v-${v.id}`}
+                          type="number"
+                          min="0"
+                          step="1"
+                          value={newColorStock[v.title] ?? 0}
+                          onChange={(e) =>
+                            setNewColorStock((prev) => ({
+                              ...prev,
+                              [v.title]: parseInt(e.target.value || "0", 10),
+                            }))
+                          }
+                          className="block min-h-[44px] w-full rounded-md border border-line bg-white px-2 py-1 text-center font-mono text-sm text-ink shadow-xs focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand"
+                        />
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+
+        <div className="flex flex-wrap items-center justify-end gap-3 pt-2">
+          <button
+            type="button"
+            onClick={onClose}
+            className="inline-flex min-h-[44px] items-center justify-center rounded-md border border-line bg-white px-4 py-2 text-xs font-medium text-ink transition-colors hover:bg-surface cursor-pointer"
+          >
+            {t.colorsSection.cancel}
+          </button>
+          <button
+            type="submit"
+            disabled={isPending}
+            className="inline-flex min-h-[44px] items-center justify-center rounded-md bg-brand px-5 py-2 text-xs font-semibold text-white shadow-xs hover:bg-brand-hover disabled:opacity-50 transition-colors cursor-pointer"
+          >
+            {isPending
+              ? t.colorsSection.submitting
+              : t.colorsSection.submitConvert}
+          </button>
+        </div>
+      </form>
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------------------
 // 5. Sección Completa de Tallas (Tabla + Nueva Talla)
 // ---------------------------------------------------------------------------
 export interface ProductSizesSectionProps {
   productId: string;
   variants: VariantItemData[];
+  locale?: Locale;
   t: AdminCatalogMessages;
 }
 
 export function ProductSizesSection({
   productId,
   variants,
+  locale = "es",
   t,
 }: ProductSizesSectionProps) {
+  const [showConvert, setShowConvert] = useState(false);
+
   return (
     <div className="space-y-4">
-      <div>
-        <h2 className="text-xs font-semibold uppercase tracking-wider text-ink">
-          {t.sizesSection.title}
-        </h2>
-        <p className="mt-1 text-xs text-muted">
-          {t.sizesSection.description}
-        </p>
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <h2 className="text-xs font-semibold uppercase tracking-wider text-ink">
+            {t.sizesSection.title}
+          </h2>
+          <p className="mt-1 text-xs text-muted">
+            {t.sizesSection.description}
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={() => setShowConvert(!showConvert)}
+          className="inline-flex min-h-[44px] items-center justify-center rounded-md border border-brand bg-white px-4 py-2 text-xs font-semibold text-brand shadow-xs hover:bg-brand/5 transition-colors cursor-pointer"
+        >
+          {t.colorsSection.convertToColorsButton}
+        </button>
       </div>
+
+      {showConvert && (
+        <ConvertToColorsPanel
+          productId={productId}
+          variants={variants}
+          locale={locale}
+          t={t}
+          onClose={() => setShowConvert(false)}
+        />
+      )}
 
       {variants.length === 0 ? (
         <div className="rounded-lg border border-line bg-white p-6 text-center text-sm text-muted shadow-xs">
