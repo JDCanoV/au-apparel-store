@@ -191,13 +191,20 @@ export default async function AdminOrdersPage({
                   key={order.id}
                   className="rounded-lg border border-line bg-white p-4 shadow-xs space-y-3"
                 >
-                  <div className="flex items-center justify-between">
-                    <Link
-                      href={`/admin/orders/${order.id}`}
-                      className="font-mono text-sm font-semibold text-brand hover:underline"
-                    >
-                      {orderRef}
-                    </Link>
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2">
+                      <Link
+                        href={`/admin/orders/${order.id}`}
+                        className="font-mono text-sm font-semibold text-brand hover:underline"
+                      >
+                        {orderRef}
+                      </Link>
+                      {order.shipping_method === "pickup" && (
+                        <span className="inline-flex items-center rounded-full bg-sky-50 px-2 py-0.5 text-[11px] font-medium text-sky-800 border border-sky-200">
+                          {t.badges.pickup}
+                        </span>
+                      )}
+                    </div>
                     {renderStatusBadge(order.payment_status, order.payment_method, t)}
                   </div>
 
@@ -287,12 +294,19 @@ export default async function AdminOrdersPage({
                   return (
                     <tr key={order.id} className="hover:bg-surface/50 transition-colors">
                       <td className="whitespace-nowrap px-4 py-3 font-mono font-medium text-ink">
-                        <Link
-                          href={`/admin/orders/${order.id}`}
-                          className="text-brand hover:underline"
-                        >
-                          {orderRef}
-                        </Link>
+                        <div className="flex items-center gap-2">
+                          <Link
+                            href={`/admin/orders/${order.id}`}
+                            className="text-brand hover:underline"
+                          >
+                            {orderRef}
+                          </Link>
+                          {order.shipping_method === "pickup" && (
+                            <span className="inline-flex items-center rounded-full bg-sky-50 px-2 py-0.5 text-[11px] font-medium text-sky-800 border border-sky-200">
+                              {t.badges.pickup}
+                            </span>
+                          )}
+                        </div>
                       </td>
                       <td className="whitespace-nowrap px-4 py-3 text-muted">
                         {formattedDate}

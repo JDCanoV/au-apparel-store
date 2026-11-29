@@ -166,11 +166,20 @@ export default async function AdminOrderDetailPage({
             <span>/</span>
             <span className="font-mono text-ink font-medium">{orderRef}</span>
           </div>
-          <div className="mt-2 flex items-center gap-3">
+          <div className="mt-2 flex flex-wrap items-center gap-3">
             <h1 className="text-2xl font-display font-medium text-ink">
               {format(t.title, { orderRef })}
             </h1>
             {renderStatusBadge(order.payment_status, order.payment_method, ordersT)}
+            <span
+              className={`inline-flex items-center rounded-full px-3 py-1 text-xs font-semibold border ${
+                order.shipping_method === "pickup"
+                  ? "bg-sky-50 text-sky-800 border-sky-300"
+                  : "bg-surface text-ink border-line"
+              }`}
+            >
+              {order.shipping_method === "pickup" ? t.delivery.pickup : t.delivery.shipping}
+            </span>
           </div>
           <p className="mt-1 text-xs text-muted">
             {format(t.placedAt, {
@@ -275,7 +284,10 @@ export default async function AdminOrderDetailPage({
                 <div className="flex justify-between text-muted">
                   <span>
                     {format(t.sections.items.shipping, {
-                      method: order.shipping_method ?? t.sections.items.shippingDefault,
+                      method:
+                        order.shipping_method === "pickup"
+                          ? t.sections.items.shippingPickup
+                          : order.shipping_method ?? t.sections.items.shippingDefault,
                     })}
                   </span>
                   <span className="font-medium text-ink">
@@ -433,42 +445,44 @@ export default async function AdminOrderDetailPage({
             </dl>
           </div>
 
-          {/* Shipping Address */}
-          <div className="rounded-lg border border-line bg-white p-5 shadow-xs">
-            <h2 className="text-xs font-semibold uppercase tracking-widest text-muted">
-              {t.sections.shipping.title}
-            </h2>
-            {shippingAddress ? (
-              <div className="mt-3 text-sm text-ink space-y-1">
-                <p className="font-medium">
-                  {[shippingAddress.first_name, shippingAddress.last_name]
-                    .filter(Boolean)
-                    .join(" ")}
-                </p>
-                <p className="text-muted">{shippingAddress.line1}</p>
-                {shippingAddress.line2 && <p className="text-muted">{shippingAddress.line2}</p>}
-                <p className="text-muted">
-                  {[
-                    shippingAddress.suburb,
-                    shippingAddress.city,
-                    shippingAddress.state,
-                    shippingAddress.postcode,
-                  ]
-                    .filter(Boolean)
-                    .join(", ")}
-                </p>
-                {shippingAddress.country && (
-                  <p className="text-xs font-semibold uppercase tracking-wider text-muted pt-1">
-                    {shippingAddress.country === "AU" ? "Australia" : shippingAddress.country}
+          {/* Shipping Address (hidden for pickup orders) */}
+          {order.shipping_method !== "pickup" && (
+            <div className="rounded-lg border border-line bg-white p-5 shadow-xs">
+              <h2 className="text-xs font-semibold uppercase tracking-widest text-muted">
+                {t.sections.shipping.title}
+              </h2>
+              {shippingAddress ? (
+                <div className="mt-3 text-sm text-ink space-y-1">
+                  <p className="font-medium">
+                    {[shippingAddress.first_name, shippingAddress.last_name]
+                      .filter(Boolean)
+                      .join(" ")}
                   </p>
-                )}
-              </div>
-            ) : (
-              <p className="mt-3 text-sm text-muted">
-                {t.sections.shipping.notSpecified}
-              </p>
-            )}
-          </div>
+                  <p className="text-muted">{shippingAddress.line1}</p>
+                  {shippingAddress.line2 && <p className="text-muted">{shippingAddress.line2}</p>}
+                  <p className="text-muted">
+                    {[
+                      shippingAddress.suburb,
+                      shippingAddress.city,
+                      shippingAddress.state,
+                      shippingAddress.postcode,
+                    ]
+                      .filter(Boolean)
+                      .join(", ")}
+                  </p>
+                  {shippingAddress.country && (
+                    <p className="text-xs font-semibold uppercase tracking-wider text-muted pt-1">
+                      {shippingAddress.country === "AU" ? "Australia" : shippingAddress.country}
+                    </p>
+                  )}
+                </div>
+              ) : (
+                <p className="mt-3 text-sm text-muted">
+                  {t.sections.shipping.notSpecified}
+                </p>
+              )}
+            </div>
+          )}
 
           {/* Payment Status & Details */}
           <div className="rounded-lg border border-line bg-white p-5 shadow-xs">

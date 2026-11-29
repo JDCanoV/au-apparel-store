@@ -1,9 +1,16 @@
 const en = {
   sections: {
     contact: "Contact",
+    delivery: "Delivery",
     shipping: "Shipping Address",
     shippingMethod: "Shipping Method",
     summary: "Order Summary",
+  },
+  delivery: {
+    shipping: "Shipping",
+    pickup: "Pick up",
+    pickupLocation: "Pick up point",
+    pickupNotice: "Free — pick up your order at the location above once payment is confirmed.",
   },
   fields: {
     customerName: "Name",
@@ -70,6 +77,7 @@ const en = {
     stockUnavailable:
       "Insufficient stock for {product} ({variant}). Available: {count}.",
     noShippingCoverage: "Shipping is not available at this time.",
+    pickupUnavailable: "Store pickup is not available at this time.",
     stockInsufficient:
       "Insufficient stock to complete purchase. Please refresh your bag and try again.",
   },
@@ -78,9 +86,16 @@ const en = {
 const es: typeof en = {
   sections: {
     contact: "Contacto",
+    delivery: "Entrega",
     shipping: "Dirección de envío",
     shippingMethod: "Método de envío",
     summary: "Resumen",
+  },
+  delivery: {
+    shipping: "Envío",
+    pickup: "Recoger el pedido",
+    pickupLocation: "Punto de recogida",
+    pickupNotice: "Gratis — recoge tu pedido en la dirección indicada una vez confirmado el pago.",
   },
   fields: {
     customerName: "Nombre",
@@ -148,6 +163,7 @@ const es: typeof en = {
     stockUnavailable:
       "Sin stock suficiente de {product} ({variant}). Disponible: {count}.",
     noShippingCoverage: "El envío no está disponible en este momento.",
+    pickupUnavailable: "La recogida en tienda no está disponible en este momento.",
     stockInsufficient:
       "Sin stock suficiente para completar la compra. Actualiza el carrito e intenta de nuevo.",
   },

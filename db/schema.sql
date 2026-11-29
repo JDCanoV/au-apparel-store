@@ -306,7 +306,7 @@ create table orders (
   grand_total_cents         integer not null default 0 check (grand_total_cents >= 0),
   amount_refunded_cents     integer not null default 0 check (amount_refunded_cents >= 0),
   discount_code             text,
-  shipping_method           text,                    -- 'standard' | 'express' | ...
+  shipping_method           text check (shipping_method is null or shipping_method in ('standard','express','pickup')),
   stripe_checkout_session_id text unique,
   stripe_payment_intent_id  text,
   customer_note             text,
@@ -985,7 +985,8 @@ alter table store_settings
   add column bank_account_number text,
   add column bank_payid text,
   add column bank_transfer_instructions text,
-  add column whatsapp_number text check (whatsapp_number is null or whatsapp_number ~ '^\+[1-9]\d{6,14}$');
+  add column whatsapp_number text check (whatsapp_number is null or whatsapp_number ~ '^\+[1-9]\d{6,14}$'),
+  add column pickup_address text;
 
 -- ---------------------------------------------------------------------
 -- 6. FUNCIONES DE STOCK: commit_stock CON NOTA PERSONALIZABLE

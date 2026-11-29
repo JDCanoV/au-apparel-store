@@ -22,6 +22,8 @@ async function main() {
   const db = getDb();
 
   // Datos legales y de transferencia bancaria de prueba
+  const defaultPickupAddress = "12 Example St, Sydney NSW 2000 — Mon–Fri 10am–5pm";
+
   await db
     .insert(storeSettings)
     .values({
@@ -37,6 +39,7 @@ async function main() {
       bank_transfer_instructions:
         "Por favor realizar la transferencia bancaria con el número de pedido como referencia.",
       whatsapp_number: "+61400000000",
+      pickup_address: defaultPickupAddress,
     })
     .onConflictDoUpdate({
       target: storeSettings.id,
@@ -47,6 +50,7 @@ async function main() {
         bank_payid: sql`coalesce(${storeSettings.bank_payid}, 'tienda@example.com')`,
         whatsapp_number: sql`coalesce(${storeSettings.whatsapp_number}, '+61400000000')`,
         bank_transfer_instructions: sql`coalesce(${storeSettings.bank_transfer_instructions}, 'Por favor realizar la transferencia bancaria con el número de pedido como referencia.')`,
+        pickup_address: sql`coalesce(${storeSettings.pickup_address}, ${defaultPickupAddress})`,
       },
     });
 

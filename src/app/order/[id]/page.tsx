@@ -339,7 +339,10 @@ export default async function OrderPage({
             <div className="flex justify-between text-muted">
               <span>
                 {format(t.totals.shipping, {
-                  method: t.totals.standard,
+                  method:
+                    order.shipping_method === "pickup"
+                      ? t.totals.pickup
+                      : t.totals.standard,
                 })}
               </span>
               <span className="font-medium text-ink">
@@ -373,41 +376,62 @@ export default async function OrderPage({
             </p>
           </div>
 
-          {shippingAddress && (
+          {order.shipping_method === "pickup" ? (
             <div className="rounded-lg border border-line bg-white p-5 text-sm space-y-1.5">
               <h3 className="text-xs font-semibold uppercase tracking-widest text-ink mb-2">
-                {t.shippingAddress.title}
+                {t.pickup.title}
               </h3>
-              <p className="font-medium text-ink">
-                {[shippingAddress.first_name, shippingAddress.last_name]
-                  .filter(Boolean)
-                  .join(" ")}
+              <p className="text-ink">
+                {settings?.pickup_address
+                  ? format(t.pickup.pickUpAt, { address: settings.pickup_address })
+                  : t.pickup.addressUnavailable}
               </p>
-              <p className="text-muted">{shippingAddress.line1}</p>
-              {shippingAddress.line2 && (
-                <p className="text-muted">{shippingAddress.line2}</p>
+              {order.customer_name && (
+                <p className="font-medium text-ink pt-1">{order.customer_name}</p>
               )}
-              <p className="text-muted">
-                {[
-                  shippingAddress.suburb,
-                  shippingAddress.city,
-                  shippingAddress.state,
-                  shippingAddress.postcode,
-                ]
-                  .filter(Boolean)
-                  .join(", ")}
-              </p>
-              {shippingAddress.country && (
-                <p className="text-muted">
-                  {shippingAddress.country === "AU" ? "Australia" : shippingAddress.country}
-                </p>
-              )}
-              {shippingAddress.phone && (
-                <p className="text-xs text-muted pt-1">
-                  {t.shippingAddress.phone}: {shippingAddress.phone}
+              {order.phone && (
+                <p className="text-xs text-muted">
+                  {t.shippingAddress.phone}: {order.phone}
                 </p>
               )}
             </div>
+          ) : (
+            shippingAddress && (
+              <div className="rounded-lg border border-line bg-white p-5 text-sm space-y-1.5">
+                <h3 className="text-xs font-semibold uppercase tracking-widest text-ink mb-2">
+                  {t.shippingAddress.title}
+                </h3>
+                <p className="font-medium text-ink">
+                  {[shippingAddress.first_name, shippingAddress.last_name]
+                    .filter(Boolean)
+                    .join(" ")}
+                </p>
+                <p className="text-muted">{shippingAddress.line1}</p>
+                {shippingAddress.line2 && (
+                  <p className="text-muted">{shippingAddress.line2}</p>
+                )}
+                <p className="text-muted">
+                  {[
+                    shippingAddress.suburb,
+                    shippingAddress.city,
+                    shippingAddress.state,
+                    shippingAddress.postcode,
+                  ]
+                    .filter(Boolean)
+                    .join(", ")}
+                </p>
+                {shippingAddress.country && (
+                  <p className="text-muted">
+                    {shippingAddress.country === "AU" ? "Australia" : shippingAddress.country}
+                  </p>
+                )}
+                {shippingAddress.phone && (
+                  <p className="text-xs text-muted pt-1">
+                    {t.shippingAddress.phone}: {shippingAddress.phone}
+                  </p>
+                )}
+              </div>
+            )
           )}
         </div>
       </div>

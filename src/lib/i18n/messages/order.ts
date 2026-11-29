@@ -46,6 +46,7 @@ const en = {
     discount: "Discount",
     shipping: "Shipping ({method})",
     standard: "Standard",
+    pickup: "Pick up",
     free: "Free",
     grandTotal: "Total (AUD)",
     giftCard: "Gift card",
@@ -55,6 +56,11 @@ const en = {
   shippingAddress: {
     title: "Delivery address",
     phone: "Tel",
+  },
+  pickup: {
+    title: "Pick up",
+    pickUpAt: "Pick up at: {address}",
+    addressUnavailable: "Pick up address unavailable. Contact us via WhatsApp.",
   },
   processing: {
     metaTitle: "Processing payment",
@@ -114,6 +120,7 @@ const es: typeof en = {
     discount: "Descuento",
     shipping: "Envío ({method})",
     standard: "Standard",
+    pickup: "Recoger el pedido",
     free: "Gratis",
     grandTotal: "Total (AUD)",
     giftCard: "Tarjeta de regalo",
@@ -123,6 +130,11 @@ const es: typeof en = {
   shippingAddress: {
     title: "Dirección de entrega",
     phone: "Tel",
+  },
+  pickup: {
+    title: "Recoger el pedido",
+    pickUpAt: "Recoger en: {address}",
+    addressUnavailable: "Dirección de recogida no disponible. Contáctanos por WhatsApp.",
   },
   processing: {
     metaTitle: "Procesando pago",

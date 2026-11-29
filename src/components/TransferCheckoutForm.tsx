@@ -35,6 +35,7 @@ export interface TransferCheckoutFormProps {
   zones: PublicShippingZone[];
   subtotalCents: number;
   itemCount: number;
+  pickupAddress?: string | null;
   rates?: FxRates | null;
   t?: CheckoutMessages;
   locale?: Locale;
@@ -139,6 +140,7 @@ export function TransferCheckoutForm({
   zones,
   subtotalCents,
   itemCount,
+  pickupAddress = null,
   rates = null,
   t = checkoutMessages[DEFAULT_LOCALE],
 }: TransferCheckoutFormProps) {
@@ -147,6 +149,9 @@ export function TransferCheckoutForm({
     placeTransferOrder,
     initialState,
   );
+
+  const [deliveryMethod, setDeliveryMethod] = useState<"shipping" | "pickup">("shipping");
+  const isPickup = Boolean(pickupAddress) && deliveryMethod === "pickup";
 
   const [giftCardInput, setGiftCardInput] = useState("");
   const [appliedGiftCard, setAppliedGiftCard] = useState<{
@@ -180,7 +185,7 @@ export function TransferCheckoutForm({
   const totals = useMemo(() => {
     const shippingCents = shippingCentsFor(
       itemCount,
-      "standard",
+      isPickup ? "pickup" : "standard",
       shippingConfig,
     );
     const grandTotalCents = subtotalCents + shippingCents;
@@ -191,7 +196,7 @@ export function TransferCheckoutForm({
       grandTotalCents,
       gstTotalCents: gstFromInclusiveCents(grandTotalCents),
     };
-  }, [subtotalCents, itemCount, shippingConfig]);
+  }, [subtotalCents, itemCount, shippingConfig, isPickup]);
 
   const remainingForFreeShipping = itemsUntilFreeShipping(itemCount);
 
@@ -352,88 +357,154 @@ export function TransferCheckoutForm({
           />
         </div>
 
-        {/* Sección: Dirección de Envío */}
-        <div className="space-y-4 pt-2">
-          <div className="border-b border-line pb-2">
-            <h3 className="text-xs font-semibold uppercase tracking-widest text-ink">
-              {t.sections.shipping}
-            </h3>
+        {/* Entrega: Envío vs Recoger el pedido (solo si hay pickupAddress) */}
+        {pickupAddress ? (
+          <fieldset className="space-y-3 pt-2">
+            <legend className="w-full border-b border-line pb-2 text-xs font-semibold uppercase tracking-widest text-ink">
+              {t.sections.delivery}
+            </legend>
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+              <label
+                className={`flex min-h-[44px] cursor-pointer items-center gap-3 rounded-md border px-3.5 py-2.5 text-sm font-medium transition-colors ${
+                  !isPickup
+                    ? "border-brand bg-brand/5 text-ink"
+                    : "border-line bg-white text-ink hover:bg-surface"
+                }`}
+              >
+                <input
+                  type="radio"
+                  name="delivery_method"
+                  value="shipping"
+                  checked={!isPickup}
+                  onChange={() => setDeliveryMethod("shipping")}
+                  className="h-4 w-4 accent-[#502F1D]"
+                />
+                <span>{t.delivery.shipping}</span>
+              </label>
+
+              <label
+                className={`flex min-h-[44px] cursor-pointer items-center gap-3 rounded-md border px-3.5 py-2.5 text-sm font-medium transition-colors ${
+                  isPickup
+                    ? "border-brand bg-brand/5 text-ink"
+                    : "border-line bg-white text-ink hover:bg-surface"
+                }`}
+              >
+                <input
+                  type="radio"
+                  name="delivery_method"
+                  value="pickup"
+                  checked={isPickup}
+                  onChange={() => setDeliveryMethod("pickup")}
+                  className="h-4 w-4 accent-[#502F1D]"
+                />
+                <span>{t.delivery.pickup}</span>
+              </label>
+            </div>
+          </fieldset>
+        ) : (
+          <input type="hidden" name="delivery_method" value="shipping" />
+        )}
+
+        {isPickup ? (
+          <div className="space-y-2.5 pt-2">
+            <div className="border-b border-line pb-2">
+              <h3 className="text-xs font-semibold uppercase tracking-widest text-ink">
+                {t.delivery.pickupLocation}
+              </h3>
+            </div>
+            <div className="rounded-md border border-line bg-surface/50 p-4 space-y-1.5">
+              <p className="font-medium text-ink">{pickupAddress}</p>
+              <p className="text-xs text-muted leading-relaxed">
+                {t.delivery.pickupNotice}
+              </p>
+            </div>
           </div>
+        ) : (
+          <>
+            {/* Sección: Dirección de Envío */}
+            <div className="space-y-4 pt-2">
+              <div className="border-b border-line pb-2">
+                <h3 className="text-xs font-semibold uppercase tracking-widest text-ink">
+                  {t.sections.shipping}
+                </h3>
+              </div>
 
-          <FormField
-            id={`${formUid}-line1`}
-            name="line1"
-            label={t.fields.addressLine1}
-            value={formValues.line1}
-            onChange={handleInputChange}
-            placeholder={t.fields.addressLine1Placeholder}
-            autoComplete="street-address"
-            error={state?.fieldErrors?.line1}
-          />
+              <FormField
+                id={`${formUid}-line1`}
+                name="line1"
+                label={t.fields.addressLine1}
+                value={formValues.line1}
+                onChange={handleInputChange}
+                placeholder={t.fields.addressLine1Placeholder}
+                autoComplete="street-address"
+                error={state?.fieldErrors?.line1}
+              />
 
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <FormField
-              id={`${formUid}-suburb`}
-              name="suburb"
-              label={t.fields.suburb}
-              value={formValues.suburb}
-              onChange={handleInputChange}
-              placeholder={t.fields.suburbPlaceholder}
-              autoComplete="address-level3"
-              error={state?.fieldErrors?.suburb}
-            />
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <FormField
+                  id={`${formUid}-suburb`}
+                  name="suburb"
+                  label={t.fields.suburb}
+                  value={formValues.suburb}
+                  onChange={handleInputChange}
+                  placeholder={t.fields.suburbPlaceholder}
+                  autoComplete="address-level3"
+                  error={state?.fieldErrors?.suburb}
+                />
 
-            <FormField
-              id={`${formUid}-city`}
-              name="city"
-              label={t.fields.city}
-              value={formValues.city}
-              onChange={handleInputChange}
-              placeholder={t.fields.cityPlaceholder}
-              autoComplete="address-level2"
-              error={state?.fieldErrors?.city}
-            />
-          </div>
+                <FormField
+                  id={`${formUid}-city`}
+                  name="city"
+                  label={t.fields.city}
+                  value={formValues.city}
+                  onChange={handleInputChange}
+                  placeholder={t.fields.cityPlaceholder}
+                  autoComplete="address-level2"
+                  error={state?.fieldErrors?.city}
+                />
+              </div>
 
-          <FormField
-            id={`${formUid}-postcode`}
-            name="postcode"
-            inputMode="numeric"
-            autoComplete="postal-code"
-            label={t.fields.postcode}
-            value={formValues.postcode}
-            onChange={handleInputChange}
-            placeholder={t.fields.postcodePlaceholder}
-            helpText={t.fields.postcodeHelp}
-            error={state?.fieldErrors?.postcode}
-          />
-        </div>
+              <FormField
+                id={`${formUid}-postcode`}
+                name="postcode"
+                inputMode="numeric"
+                autoComplete="postal-code"
+                label={t.fields.postcode}
+                value={formValues.postcode}
+                onChange={handleInputChange}
+                placeholder={t.fields.postcodePlaceholder}
+                helpText={t.fields.postcodeHelp}
+                error={state?.fieldErrors?.postcode}
+              />
+            </div>
 
-        {/* Sección: Método de Envío */}
-        <div className="space-y-2.5 pt-2">
-          <div className="border-b border-line pb-2">
-            <h3 className="text-xs font-semibold uppercase tracking-widest text-ink">
-              {t.sections.shippingMethod}
-            </h3>
-          </div>
+            {/* Sección: Método de Envío */}
+            <div className="space-y-2.5 pt-2">
+              <div className="border-b border-line pb-2">
+                <h3 className="text-xs font-semibold uppercase tracking-widest text-ink">
+                  {t.sections.shippingMethod}
+                </h3>
+              </div>
 
-          <p className="text-sm text-ink py-1">
-            {t.shipping.standard} —{" "}
-            <span className="font-medium">
-              {totals.shippingCents === 0
-                ? t.shipping.free
-                : formatAud(totals.shippingCents)}
-            </span>
-          </p>
+              <p className="text-sm text-ink py-1">
+                {t.shipping.standard} —{" "}
+                <span className="font-medium">
+                  {totals.shippingCents === 0
+                    ? t.shipping.free
+                    : formatAud(totals.shippingCents)}
+                </span>
+              </p>
 
-          <p className="text-xs text-muted leading-relaxed">
-            {remainingForFreeShipping === 0
-              ? t.shipping.freeShippingUnlocked
-              : format(t.shipping.addItemsForFreeShipping, {
-                  count: remainingForFreeShipping,
-                })}
-          </p>
-        </div>
+              <p className="text-xs text-muted leading-relaxed">
+                {remainingForFreeShipping === 0
+                  ? t.shipping.freeShippingUnlocked
+                  : format(t.shipping.addItemsForFreeShipping, {
+                      count: remainingForFreeShipping,
+                    })}
+              </p>
+            </div>
+          </>
+        )}
 
         {/* Sección: Tarjeta de regalo (opcional) */}
         <div className="space-y-3 pt-2">

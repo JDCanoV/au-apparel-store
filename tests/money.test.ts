@@ -38,6 +38,10 @@ describe("shippingCentsFor", () => {
   it("express siempre cobra incluso con 5 o más unidades", () => {
     expect(shippingCentsFor(5, "express", config)).toBe(1495);
   });
+
+  it("pickup siempre cobra 0 incluso con 1 unidad", () => {
+    expect(shippingCentsFor(1, "pickup", config)).toBe(0);
+  });
 });
 
 describe("itemsUntilFreeShipping", () => {
@@ -119,6 +123,19 @@ describe("calcOrderTotals", () => {
     expect(totals.discountCents).toBe(13000);
     expect(totals.grandTotalCents).toBe(995); // solo envío
     expect(totals.gstTotalCents).toBe(90);
+  });
+
+  it("pickup cobra envío 0 con 1 unidad y calcula total y GST correctamente", () => {
+    const totals = calcOrderTotals(
+      [{ unitPriceCents: 4995, quantity: 1 }],
+      "pickup",
+      config,
+    );
+
+    expect(totals.subtotalCents).toBe(4995);
+    expect(totals.shippingCents).toBe(0);
+    expect(totals.grandTotalCents).toBe(4995);
+    expect(totals.gstTotalCents).toBe(gstFromInclusiveCents(4995));
   });
 
   it("mantiene la identidad total = subtotal - descuento + envío", () => {

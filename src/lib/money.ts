@@ -29,13 +29,14 @@ export interface ShippingConfig {
   expressCents: number;
 }
 
-export type ShippingMethod = "standard" | "express";
+export type ShippingMethod = "standard" | "express" | "pickup";
 
 export function shippingCentsFor(
   itemCount: number,
   method: ShippingMethod,
   config: ShippingConfig,
 ): number {
+  if (method === "pickup") return 0;
   if (method === "express") return config.expressCents;
   return itemCount >= FREE_SHIPPING_MIN_ITEMS ? 0 : config.standardCents;
 }

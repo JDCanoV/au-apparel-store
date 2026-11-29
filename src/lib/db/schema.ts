@@ -56,6 +56,7 @@ export const storeSettings = pgTable(
     bank_payid: text("bank_payid"),
     bank_transfer_instructions: text("bank_transfer_instructions"),
     whatsapp_number: text("whatsapp_number"),
+    pickup_address: text("pickup_address"),
     updated_at: updatedAt(),
   },
   (t) => [
@@ -495,6 +496,10 @@ export const orders = pgTable(
     check(
       "orders_fulfillment_status_check",
       sql`${t.fulfillment_status} in ('unfulfilled','partially_fulfilled','fulfilled')`,
+    ),
+    check(
+      "orders_shipping_method_check",
+      sql`${t.shipping_method} is null or ${t.shipping_method} in ('standard','express','pickup')`,
     ),
     check(
       "orders_totals_match",
