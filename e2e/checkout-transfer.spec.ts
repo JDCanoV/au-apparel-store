@@ -58,6 +58,19 @@ async function selectProductVariant(page: Page, variant: TrackedVariant): Promis
   }
 }
 
+async function fillSimplifiedCheckout(
+  page: Page,
+  customerName: string,
+  mobile = "0412 345 678",
+): Promise<void> {
+  await page.getByLabel(checkoutMessages.en.fields.customerName, { exact: true }).fill(customerName);
+  await page.getByLabel(checkoutMessages.en.fields.whatsapp, { exact: true }).fill(mobile);
+  await page.getByLabel(checkoutMessages.en.fields.addressLine1, { exact: true }).fill("123 George St");
+  await page.getByLabel(checkoutMessages.en.fields.suburb, { exact: true }).fill("Manly");
+  await page.getByLabel(checkoutMessages.en.fields.city, { exact: true }).fill("Sydney");
+  await page.getByLabel(checkoutMessages.en.fields.postcode, { exact: true }).fill("2000");
+}
+
 async function placeTransferOrder(
   page: Page,
   variant: TrackedVariant,
@@ -68,16 +81,7 @@ async function placeTransferOrder(
   await expect(page.getByText(productMessages.en.purchase.added)).toBeVisible();
 
   await page.goto("/cart");
-  await page.getByLabel(checkoutMessages.en.fields.customerName, { exact: true }).fill("E2E Tester");
-  await page.getByLabel(checkoutMessages.en.fields.email, { exact: true }).fill("e2e@example.com.au");
-  await page.getByLabel(checkoutMessages.en.fields.whatsapp, { exact: true }).fill("+61412345678");
-  await page.getByLabel(checkoutMessages.en.fields.firstName, { exact: true }).fill("E2E");
-  await page.getByLabel(checkoutMessages.en.fields.lastName, { exact: true }).fill("Tester");
-  await page.getByLabel(checkoutMessages.en.fields.country, { exact: true }).selectOption("AU");
-  await page.getByLabel(checkoutMessages.en.fields.addressLine1, { exact: true }).fill("123 George St");
-  await page.getByLabel(checkoutMessages.en.fields.suburb, { exact: true }).fill("Sydney");
-  await page.getByLabel(checkoutMessages.en.fields.state, { exact: true }).fill("NSW");
-  await page.getByLabel(checkoutMessages.en.fields.postcode, { exact: true }).fill("2000");
+  await fillSimplifiedCheckout(page, "E2E Tester", "0412 345 678");
   await page.getByRole("button", { name: checkoutMessages.en.submit.idle, exact: true }).click();
 
   await page.waitForURL(/\/order\/[0-9a-f-]{36}$/);
@@ -155,6 +159,8 @@ test("transfer order: reserve on checkout, commit when admin confirms payment", 
     await loginAdmin(page);
     await page.goto("/admin/orders");
     await page.getByRole("link", { name: order.ref, exact: true }).click();
+    await page.waitForURL(new RegExp(`/admin/orders/${order.id}$`));
+    await expect(page.getByText("+61412345678")).toBeVisible();
     const reference = `E2E-${Date.now()}`;
     await page.getByLabel(adminOrdersMessages.en.actions.confirm.refLabel).fill(reference);
     await page.getByRole("button", { name: adminOrdersMessages.en.actions.confirm.submit, exact: true }).click();
@@ -224,16 +230,7 @@ test("pedido cubierto 100% con tarjeta de regalo queda pagado", async ({ page })
 
   // Ir a checkout y completar datos
   await page.goto("/cart");
-  await page.getByLabel(checkoutMessages.en.fields.customerName, { exact: true }).fill("Gift Card Buyer");
-  await page.getByLabel(checkoutMessages.en.fields.email, { exact: true }).fill("giftbuyer@example.com.au");
-  await page.getByLabel(checkoutMessages.en.fields.whatsapp, { exact: true }).fill("+61412345678");
-  await page.getByLabel(checkoutMessages.en.fields.firstName, { exact: true }).fill("Gift");
-  await page.getByLabel(checkoutMessages.en.fields.lastName, { exact: true }).fill("Buyer");
-  await page.getByLabel(checkoutMessages.en.fields.country, { exact: true }).selectOption("AU");
-  await page.getByLabel(checkoutMessages.en.fields.addressLine1, { exact: true }).fill("123 George St");
-  await page.getByLabel(checkoutMessages.en.fields.suburb, { exact: true }).fill("Sydney");
-  await page.getByLabel(checkoutMessages.en.fields.state, { exact: true }).fill("NSW");
-  await page.getByLabel(checkoutMessages.en.fields.postcode, { exact: true }).fill("2000");
+  await fillSimplifiedCheckout(page, "Gift Card Buyer");
 
   // Aplicar tarjeta de regalo
   await page.getByLabel(checkoutMessages.en.fields.giftCard, { exact: true }).fill(card.code);
@@ -283,16 +280,7 @@ test("pedido parcial con tarjeta de regalo muestra Total a transferir", async ({
 
   // Ir a checkout y completar datos
   await page.goto("/cart");
-  await page.getByLabel(checkoutMessages.en.fields.customerName, { exact: true }).fill("Partial Buyer");
-  await page.getByLabel(checkoutMessages.en.fields.email, { exact: true }).fill("partial@example.com.au");
-  await page.getByLabel(checkoutMessages.en.fields.whatsapp, { exact: true }).fill("+61412345678");
-  await page.getByLabel(checkoutMessages.en.fields.firstName, { exact: true }).fill("Partial");
-  await page.getByLabel(checkoutMessages.en.fields.lastName, { exact: true }).fill("Buyer");
-  await page.getByLabel(checkoutMessages.en.fields.country, { exact: true }).selectOption("AU");
-  await page.getByLabel(checkoutMessages.en.fields.addressLine1, { exact: true }).fill("123 George St");
-  await page.getByLabel(checkoutMessages.en.fields.suburb, { exact: true }).fill("Sydney");
-  await page.getByLabel(checkoutMessages.en.fields.state, { exact: true }).fill("NSW");
-  await page.getByLabel(checkoutMessages.en.fields.postcode, { exact: true }).fill("2000");
+  await fillSimplifiedCheckout(page, "Partial Buyer");
 
   // Aplicar tarjeta de regalo
   await page.getByLabel(checkoutMessages.en.fields.giftCard, { exact: true }).fill(card.code);

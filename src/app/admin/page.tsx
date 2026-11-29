@@ -170,7 +170,8 @@ export default async function AdminPage() {
             <div className="space-y-3 md:hidden">
               {pendingOrders.map((order) => {
                 const orderRef = order.orderRef ?? order.id.slice(0, 8);
-                const clientName = order.customerName || order.email;
+                const clientName = order.customerName || order.email || order.phone || "—";
+                const contactLine = order.customerName ? (order.email ?? order.phone) : null;
                 const timeInfo = formatOrderTiming(
                   order,
                   locale,
@@ -207,6 +208,9 @@ export default async function AdminPage() {
 
                     <div className="text-xs space-y-0.5">
                       <p className="font-medium text-ink">{clientName}</p>
+                      {contactLine && (
+                        <p className="text-muted">{contactLine}</p>
+                      )}
                       <p className="text-muted">{timeInfo}</p>
                     </div>
 
@@ -248,7 +252,8 @@ export default async function AdminPage() {
                 <tbody className="divide-y divide-line bg-white">
                   {pendingOrders.map((order) => {
                     const orderRef = order.orderRef ?? order.id.slice(0, 8);
-                    const clientName = order.customerName || order.email;
+                    const clientName = order.customerName || order.email || order.phone || "—";
+                    const contactLine = order.customerName ? (order.email ?? order.phone) : null;
                     const timeInfo = formatOrderTiming(
                       order,
                       locale,
@@ -272,9 +277,9 @@ export default async function AdminPage() {
                           <div className="font-medium text-ink">
                             {clientName}
                           </div>
-                          {order.customerName && (
+                          {contactLine && (
                             <div className="text-xs text-muted">
-                              {order.email}
+                              {contactLine}
                             </div>
                           )}
                         </td>

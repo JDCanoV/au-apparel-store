@@ -292,7 +292,7 @@ create table orders (
   order_ref                 text generated always as
                               ('AU-' || lpad(order_number::text, 6, '0')) stored,
   customer_id               uuid references customers(id) on delete set null,
-  email                     text not null,           -- guest checkout permitido
+  email                     text,                    -- guest checkout permitido
   phone                     text,
   currency                  char(3) not null default 'AUD',
   payment_status            text not null default 'pending' check (payment_status in
@@ -334,7 +334,7 @@ create table order_addresses (
   order_id   uuid not null references orders(id) on delete cascade,
   kind       text not null check (kind in ('shipping','billing')),
   first_name text not null,
-  last_name  text not null,
+  last_name  text,
   company    text,
   line1      text not null,
   line2      text,
@@ -970,7 +970,7 @@ alter table order_addresses
   alter column suburb drop not null,
   add column city text,
   add constraint order_addresses_au_address_check
-    check (country <> 'AU' or (state is not null and postcode is not null and state in ('NSW','VIC','QLD','WA','SA','TAS','ACT','NT') and postcode ~ '^\d{4}$')),
+    check (country <> 'AU' or (postcode is not null and postcode ~ '^\d{4}$' and (state is null or state in ('NSW','VIC','QLD','WA','SA','TAS','ACT','NT')))),
   add constraint order_addresses_suburb_or_city_check
     check (suburb is not null or city is not null);
 

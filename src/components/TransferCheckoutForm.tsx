@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useId, useMemo, useState } from "react";
+import { useActionState, useId, useMemo, useState, type InputHTMLAttributes } from "react";
 import { useFormStatus } from "react-dom";
 
 import {
@@ -18,7 +18,6 @@ import {
   gstFromInclusiveCents,
   itemsUntilFreeShipping,
   shippingCentsFor,
-  type ShippingMethod,
 } from "@/lib/money";
 import { resolveShippingZone, shippingConfigFromZone } from "@/lib/shipping";
 
@@ -41,21 +40,71 @@ export interface TransferCheckoutFormProps {
   locale?: Locale;
 }
 
-const COMMON_COUNTRY_CODES = [
-  "AU",
-  "NZ",
-  "US",
-  "GB",
-  "CA",
-  "SG",
-  "JP",
-  "DE",
-  "ES",
-  "AR",
-  "CL",
-  "CO",
-  "MX",
-] as const;
+interface FormFieldProps {
+  id: string;
+  name: string;
+  label: string;
+  value: string;
+  onChange: (e: React.ChangeEvent<HTMLInputElement>) => void;
+  placeholder?: string;
+  helpText?: string;
+  error?: string;
+  type?: string;
+  inputMode?: InputHTMLAttributes<HTMLInputElement>["inputMode"];
+  autoComplete?: string;
+}
+
+function FormField({
+  id,
+  name,
+  label,
+  value,
+  onChange,
+  placeholder,
+  helpText,
+  error,
+  type = "text",
+  inputMode,
+  autoComplete,
+}: FormFieldProps) {
+  const describedBy = error ? `${id}-error` : helpText ? `${id}-help` : undefined;
+
+  return (
+    <div>
+      <label
+        htmlFor={id}
+        className="block text-xs font-medium uppercase tracking-wider text-ink mb-1.5"
+      >
+        {label}
+      </label>
+      <input
+        id={id}
+        type={type}
+        name={name}
+        value={value}
+        onChange={onChange}
+        placeholder={placeholder}
+        inputMode={inputMode}
+        autoComplete={autoComplete}
+        aria-invalid={Boolean(error)}
+        aria-describedby={describedBy}
+        className={`w-full rounded-md border py-3 px-3.5 text-sm text-ink placeholder:text-muted/60 transition focus:outline-none focus:ring-1 focus:ring-brand ${
+          error ? "border-red-500" : "border-line"
+        }`}
+      />
+      {helpText && (
+        <span id={`${id}-help`} className="mt-1 block text-xs text-muted">
+          {helpText}
+        </span>
+      )}
+      {error && (
+        <p id={`${id}-error`} className="mt-1 text-xs font-medium text-red-600" role="alert">
+          {error}
+        </p>
+      )}
+    </div>
+  );
+}
 
 function SubmitButton({
   isPending,
@@ -92,16 +141,12 @@ export function TransferCheckoutForm({
   itemCount,
   rates = null,
   t = checkoutMessages[DEFAULT_LOCALE],
-  locale = DEFAULT_LOCALE,
 }: TransferCheckoutFormProps) {
   const formUid = useId();
   const [state, formAction, isPending] = useActionState(
     placeTransferOrder,
     initialState,
   );
-
-  const [country, setCountry] = useState("AU");
-  const [shippingMethod, setShippingMethod] = useState<ShippingMethod>("standard");
 
   const [giftCardInput, setGiftCardInput] = useState("");
   const [appliedGiftCard, setAppliedGiftCard] = useState<{
@@ -113,41 +158,29 @@ export function TransferCheckoutForm({
 
   const [formValues, setFormValues] = useState({
     customer_name: "",
-    email: "",
     whatsapp: "",
-    first_name: "",
-    last_name: "",
     line1: "",
-    line2: "",
     suburb: "",
     city: "",
-    state: "",
     postcode: "",
   });
 
-  const matchedZone = resolveShippingZone(zones, country);
+  const matchedZone = resolveShippingZone(zones, "AU");
 
-  const { config: shippingConfig, expressAvailable } = useMemo(() => {
+  const shippingConfig = useMemo(() => {
     if (!matchedZone) {
       return {
-        config: {
-          standardCents: 0,
-          expressCents: 0,
-        },
-        expressAvailable: false,
+        standardCents: 0,
+        expressCents: 0,
       };
     }
-    return shippingConfigFromZone(matchedZone);
+    return shippingConfigFromZone(matchedZone).config;
   }, [matchedZone]);
-
-  const effectiveShippingMethod: ShippingMethod = expressAvailable
-    ? shippingMethod
-    : "standard";
 
   const totals = useMemo(() => {
     const shippingCents = shippingCentsFor(
       itemCount,
-      effectiveShippingMethod,
+      "standard",
       shippingConfig,
     );
     const grandTotalCents = subtotalCents + shippingCents;
@@ -158,13 +191,8 @@ export function TransferCheckoutForm({
       grandTotalCents,
       gstTotalCents: gstFromInclusiveCents(grandTotalCents),
     };
-  }, [subtotalCents, itemCount, effectiveShippingMethod, shippingConfig]);
+  }, [subtotalCents, itemCount, shippingConfig]);
 
-  const standardShippingCents = shippingCentsFor(
-    itemCount,
-    "standard",
-    shippingConfig,
-  );
   const remainingForFreeShipping = itemsUntilFreeShipping(itemCount);
 
   const appliedGiftCardAmount = appliedGiftCard
@@ -202,16 +230,6 @@ export function TransferCheckoutForm({
     setAppliedGiftCard(null);
     setGiftCardError(null);
     setGiftCardInput("");
-  };
-
-  const handleCountryChange = (e: React.ChangeEvent<HTMLSelectElement>) => {
-    const newCountry = e.target.value;
-    setCountry(newCountry);
-    const zone = resolveShippingZone(zones, newCountry);
-    const expressAvail = zone ? shippingConfigFromZone(zone).expressAvailable : false;
-    if (!expressAvail && shippingMethod === "express") {
-      setShippingMethod("standard");
-    }
   };
 
   const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -308,118 +326,30 @@ export function TransferCheckoutForm({
             </h3>
           </div>
 
-          <div>
-            <label
-              htmlFor={`${formUid}-customer_name`}
-              className="block text-xs font-medium uppercase tracking-wider text-ink mb-1.5"
-            >
-              {t.fields.customerName}
-            </label>
-            <input
-              id={`${formUid}-customer_name`}
-              type="text"
-              name="customer_name"
-              value={formValues.customer_name}
-              onChange={handleInputChange}
-              placeholder={t.fields.customerNamePlaceholder}
-              aria-invalid={Boolean(state?.fieldErrors?.customer_name)}
-              aria-describedby={
-                state?.fieldErrors?.customer_name
-                  ? `${formUid}-customer_name-error`
-                  : undefined
-              }
-              className={`w-full rounded-md border py-3 px-3.5 text-sm text-ink placeholder:text-muted/60 transition focus:outline-none focus:ring-1 focus:ring-brand ${
-                state?.fieldErrors?.customer_name ? "border-red-500" : "border-line"
-              }`}
-            />
-            {state?.fieldErrors?.customer_name && (
-              <p
-                id={`${formUid}-customer_name-error`}
-                className="mt-1 text-xs font-medium text-red-600"
-                role="alert"
-              >
-                {state.fieldErrors.customer_name}
-              </p>
-            )}
-          </div>
+          <FormField
+            id={`${formUid}-customer_name`}
+            name="customer_name"
+            label={t.fields.customerName}
+            value={formValues.customer_name}
+            onChange={handleInputChange}
+            placeholder={t.fields.customerNamePlaceholder}
+            autoComplete="name"
+            error={state?.fieldErrors?.customer_name}
+          />
 
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <div>
-              <label
-                htmlFor={`${formUid}-email`}
-                className="block text-xs font-medium uppercase tracking-wider text-ink mb-1.5"
-              >
-                {t.fields.email}
-              </label>
-              <input
-                id={`${formUid}-email`}
-                type="email"
-                name="email"
-                value={formValues.email}
-                onChange={handleInputChange}
-                placeholder={t.fields.emailPlaceholder}
-                aria-invalid={Boolean(state?.fieldErrors?.email)}
-                aria-describedby={
-                  state?.fieldErrors?.email
-                    ? `${formUid}-email-error`
-                    : undefined
-                }
-                className={`w-full rounded-md border py-3 px-3.5 text-sm text-ink placeholder:text-muted/60 transition focus:outline-none focus:ring-1 focus:ring-brand ${
-                  state?.fieldErrors?.email ? "border-red-500" : "border-line"
-                }`}
-              />
-              {state?.fieldErrors?.email && (
-                <p
-                  id={`${formUid}-email-error`}
-                  className="mt-1 text-xs font-medium text-red-600"
-                  role="alert"
-                >
-                  {state.fieldErrors.email}
-                </p>
-              )}
-            </div>
-
-            <div>
-              <label
-                htmlFor={`${formUid}-whatsapp`}
-                className="block text-xs font-medium uppercase tracking-wider text-ink mb-1.5"
-              >
-                {t.fields.whatsapp}
-              </label>
-              <input
-                id={`${formUid}-whatsapp`}
-                type="tel"
-                name="whatsapp"
-                value={formValues.whatsapp}
-                onChange={handleInputChange}
-                placeholder={t.fields.whatsappPlaceholder}
-                aria-invalid={Boolean(state?.fieldErrors?.whatsapp)}
-                aria-describedby={
-                  state?.fieldErrors?.whatsapp
-                    ? `${formUid}-whatsapp-error`
-                    : `${formUid}-whatsapp-help`
-                }
-                className={`w-full rounded-md border py-3 px-3.5 text-sm text-ink placeholder:text-muted/60 transition focus:outline-none focus:ring-1 focus:ring-brand ${
-                  state?.fieldErrors?.whatsapp ? "border-red-500" : "border-line"
-                }`}
-              />
-              <span
-                id={`${formUid}-whatsapp-help`}
-                className="mt-1 block text-xs text-muted"
-              >
-                {t.fields.whatsappHelp}
-              </span>
-              {state?.fieldErrors?.whatsapp && (
-                <p
-                  id={`${formUid}-whatsapp-error`}
-                  className="mt-1 text-xs font-medium text-red-600"
-                  role="alert"
-                >
-                  {state.fieldErrors.whatsapp}
-                </p>
-              )}
-            </div>
-          </div>
+          <FormField
+            id={`${formUid}-whatsapp`}
+            name="whatsapp"
+            type="tel"
+            inputMode="tel"
+            autoComplete="tel"
+            label={t.fields.whatsapp}
+            value={formValues.whatsapp}
+            onChange={handleInputChange}
+            placeholder={t.fields.whatsappPlaceholder}
+            helpText={t.fields.whatsappHelp}
+            error={state?.fieldErrors?.whatsapp}
+          />
         </div>
 
         {/* Sección: Dirección de Envío */}
@@ -430,383 +360,71 @@ export function TransferCheckoutForm({
             </h3>
           </div>
 
+          <FormField
+            id={`${formUid}-line1`}
+            name="line1"
+            label={t.fields.addressLine1}
+            value={formValues.line1}
+            onChange={handleInputChange}
+            placeholder={t.fields.addressLine1Placeholder}
+            autoComplete="street-address"
+            error={state?.fieldErrors?.line1}
+          />
+
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <div>
-              <label
-                htmlFor={`${formUid}-first_name`}
-                className="block text-xs font-medium uppercase tracking-wider text-ink mb-1.5"
-              >
-                {t.fields.firstName}
-              </label>
-              <input
-                id={`${formUid}-first_name`}
-                type="text"
-                name="first_name"
-                value={formValues.first_name}
-                onChange={handleInputChange}
-                placeholder={t.fields.firstNamePlaceholder}
-                aria-invalid={Boolean(state?.fieldErrors?.first_name)}
-                aria-describedby={
-                  state?.fieldErrors?.first_name
-                    ? `${formUid}-first_name-error`
-                    : undefined
-                }
-                className={`w-full rounded-md border py-3 px-3.5 text-sm text-ink placeholder:text-muted/60 transition focus:outline-none focus:ring-1 focus:ring-brand ${
-                  state?.fieldErrors?.first_name ? "border-red-500" : "border-line"
-                }`}
-              />
-              {state?.fieldErrors?.first_name && (
-                <p
-                  id={`${formUid}-first_name-error`}
-                  className="mt-1 text-xs font-medium text-red-600"
-                  role="alert"
-                >
-                  {state.fieldErrors.first_name}
-                </p>
-              )}
-            </div>
-
-            <div>
-              <label
-                htmlFor={`${formUid}-last_name`}
-                className="block text-xs font-medium uppercase tracking-wider text-ink mb-1.5"
-              >
-                {t.fields.lastName}
-              </label>
-              <input
-                id={`${formUid}-last_name`}
-                type="text"
-                name="last_name"
-                value={formValues.last_name}
-                onChange={handleInputChange}
-                placeholder={t.fields.lastNamePlaceholder}
-                aria-invalid={Boolean(state?.fieldErrors?.last_name)}
-                aria-describedby={
-                  state?.fieldErrors?.last_name
-                    ? `${formUid}-last_name-error`
-                    : undefined
-                }
-                className={`w-full rounded-md border py-3 px-3.5 text-sm text-ink placeholder:text-muted/60 transition focus:outline-none focus:ring-1 focus:ring-brand ${
-                  state?.fieldErrors?.last_name ? "border-red-500" : "border-line"
-                }`}
-              />
-              {state?.fieldErrors?.last_name && (
-                <p
-                  id={`${formUid}-last_name-error`}
-                  className="mt-1 text-xs font-medium text-red-600"
-                  role="alert"
-                >
-                  {state.fieldErrors.last_name}
-                </p>
-              )}
-            </div>
-          </div>
-
-          <div>
-            <label
-              htmlFor={`${formUid}-country`}
-              className="block text-xs font-medium uppercase tracking-wider text-ink mb-1.5"
-            >
-              {t.fields.country}
-            </label>
-            <select
-              id={`${formUid}-country`}
-              name="country"
-              value={country}
-              onChange={handleCountryChange}
-              aria-invalid={Boolean(state?.fieldErrors?.country)}
-              aria-describedby={
-                state?.fieldErrors?.country ? `${formUid}-country-error` : undefined
-              }
-              className={`w-full rounded-md border bg-white py-3 px-3.5 text-sm text-ink transition focus:outline-none focus:ring-1 focus:ring-brand ${
-                state?.fieldErrors?.country ? "border-red-500" : "border-line"
-              }`}
-            >
-              {COMMON_COUNTRY_CODES.map((code) => {
-                const countryName = t.countries[code] ?? code;
-                return (
-                  <option key={code} value={code}>
-                    {countryName} ({code})
-                  </option>
-                );
-              })}
-            </select>
-            {state?.fieldErrors?.country && (
-              <p
-                id={`${formUid}-country-error`}
-                className="mt-1 text-xs font-medium text-red-600"
-                role="alert"
-              >
-                {state.fieldErrors.country}
-              </p>
-            )}
-          </div>
-
-          <div>
-            <label
-              htmlFor={`${formUid}-line1`}
-              className="block text-xs font-medium uppercase tracking-wider text-ink mb-1.5"
-            >
-              {t.fields.addressLine1}
-            </label>
-            <input
-              id={`${formUid}-line1`}
-              type="text"
-              name="line1"
-              value={formValues.line1}
+            <FormField
+              id={`${formUid}-suburb`}
+              name="suburb"
+              label={t.fields.suburb}
+              value={formValues.suburb}
               onChange={handleInputChange}
-              placeholder={t.fields.addressLine1Placeholder}
-              aria-invalid={Boolean(state?.fieldErrors?.line1)}
-              aria-describedby={
-                state?.fieldErrors?.line1 ? `${formUid}-line1-error` : undefined
-              }
-              className={`w-full rounded-md border py-3 px-3.5 text-sm text-ink placeholder:text-muted/60 transition focus:outline-none focus:ring-1 focus:ring-brand ${
-                state?.fieldErrors?.line1 ? "border-red-500" : "border-line"
-              }`}
+              placeholder={t.fields.suburbPlaceholder}
+              autoComplete="address-level3"
+              error={state?.fieldErrors?.suburb}
             />
-            {state?.fieldErrors?.line1 && (
-              <p
-                id={`${formUid}-line1-error`}
-                className="mt-1 text-xs font-medium text-red-600"
-                role="alert"
-              >
-                {state.fieldErrors.line1}
-              </p>
-            )}
-          </div>
 
-          <div>
-            <label
-              htmlFor={`${formUid}-line2`}
-              className="block text-xs font-medium uppercase tracking-wider text-ink mb-1.5"
-            >
-              {t.fields.addressLine2}
-            </label>
-            <input
-              id={`${formUid}-line2`}
-              type="text"
-              name="line2"
-              value={formValues.line2}
+            <FormField
+              id={`${formUid}-city`}
+              name="city"
+              label={t.fields.city}
+              value={formValues.city}
               onChange={handleInputChange}
-              placeholder={t.fields.addressLine2Placeholder}
-              aria-invalid={Boolean(state?.fieldErrors?.line2)}
-              aria-describedby={
-                state?.fieldErrors?.line2 ? `${formUid}-line2-error` : undefined
-              }
-              className={`w-full rounded-md border py-3 px-3.5 text-sm text-ink placeholder:text-muted/60 transition focus:outline-none focus:ring-1 focus:ring-brand ${
-                state?.fieldErrors?.line2 ? "border-red-500" : "border-line"
-              }`}
+              placeholder={t.fields.cityPlaceholder}
+              autoComplete="address-level2"
+              error={state?.fieldErrors?.city}
             />
-            {state?.fieldErrors?.line2 && (
-              <p
-                id={`${formUid}-line2-error`}
-                className="mt-1 text-xs font-medium text-red-600"
-                role="alert"
-              >
-                {state.fieldErrors.line2}
-              </p>
-            )}
           </div>
 
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <div>
-              <label
-                htmlFor={`${formUid}-suburb`}
-                className="block text-xs font-medium uppercase tracking-wider text-ink mb-1.5"
-              >
-                {t.fields.suburb}
-              </label>
-              <input
-                id={`${formUid}-suburb`}
-                type="text"
-                name="suburb"
-                value={formValues.suburb}
-                onChange={handleInputChange}
-                placeholder={t.fields.suburbPlaceholder}
-                aria-invalid={Boolean(state?.fieldErrors?.suburb)}
-                aria-describedby={
-                  state?.fieldErrors?.suburb ? `${formUid}-suburb-error` : undefined
-                }
-                className={`w-full rounded-md border py-3 px-3.5 text-sm text-ink placeholder:text-muted/60 transition focus:outline-none focus:ring-1 focus:ring-brand ${
-                  state?.fieldErrors?.suburb ? "border-red-500" : "border-line"
-                }`}
-              />
-              {state?.fieldErrors?.suburb && (
-                <p
-                  id={`${formUid}-suburb-error`}
-                  className="mt-1 text-xs font-medium text-red-600"
-                  role="alert"
-                >
-                  {state.fieldErrors.suburb}
-                </p>
-              )}
-            </div>
-
-            <div>
-              <label
-                htmlFor={`${formUid}-city`}
-                className="block text-xs font-medium uppercase tracking-wider text-ink mb-1.5"
-              >
-                {t.fields.city}
-              </label>
-              <input
-                id={`${formUid}-city`}
-                type="text"
-                name="city"
-                value={formValues.city}
-                onChange={handleInputChange}
-                placeholder={t.fields.cityPlaceholder}
-                aria-invalid={Boolean(state?.fieldErrors?.city)}
-                aria-describedby={
-                  state?.fieldErrors?.city ? `${formUid}-city-error` : undefined
-                }
-                className={`w-full rounded-md border py-3 px-3.5 text-sm text-ink placeholder:text-muted/60 transition focus:outline-none focus:ring-1 focus:ring-brand ${
-                  state?.fieldErrors?.city ? "border-red-500" : "border-line"
-                }`}
-              />
-              {state?.fieldErrors?.city && (
-                <p
-                  id={`${formUid}-city-error`}
-                  className="mt-1 text-xs font-medium text-red-600"
-                  role="alert"
-                >
-                  {state.fieldErrors.city}
-                </p>
-              )}
-            </div>
-          </div>
-
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <div>
-              <label
-                htmlFor={`${formUid}-state`}
-                className="block text-xs font-medium uppercase tracking-wider text-ink mb-1.5"
-              >
-                {t.fields.state}
-              </label>
-              <input
-                id={`${formUid}-state`}
-                type="text"
-                name="state"
-                value={formValues.state}
-                onChange={handleInputChange}
-                placeholder={t.fields.statePlaceholder}
-                aria-invalid={Boolean(state?.fieldErrors?.state)}
-                aria-describedby={
-                  state?.fieldErrors?.state
-                    ? `${formUid}-state-error`
-                    : `${formUid}-state-help`
-                }
-                className={`w-full rounded-md border py-3 px-3.5 text-sm text-ink placeholder:text-muted/60 transition focus:outline-none focus:ring-1 focus:ring-brand ${
-                  state?.fieldErrors?.state ? "border-red-500" : "border-line"
-                }`}
-              />
-              <span id={`${formUid}-state-help`} className="mt-1 block text-xs text-muted">
-                {t.fields.stateHelp}
-              </span>
-              {state?.fieldErrors?.state && (
-                <p
-                  id={`${formUid}-state-error`}
-                  className="mt-1 text-xs font-medium text-red-600"
-                  role="alert"
-                >
-                  {state.fieldErrors.state}
-                </p>
-              )}
-            </div>
-
-            <div>
-              <label
-                htmlFor={`${formUid}-postcode`}
-                className="block text-xs font-medium uppercase tracking-wider text-ink mb-1.5"
-              >
-                {t.fields.postcode}
-              </label>
-              <input
-                id={`${formUid}-postcode`}
-                type="text"
-                name="postcode"
-                value={formValues.postcode}
-                onChange={handleInputChange}
-                placeholder={t.fields.postcodePlaceholder}
-                aria-invalid={Boolean(state?.fieldErrors?.postcode)}
-                aria-describedby={
-                  state?.fieldErrors?.postcode
-                    ? `${formUid}-postcode-error`
-                    : `${formUid}-postcode-help`
-                }
-                className={`w-full rounded-md border py-3 px-3.5 text-sm text-ink placeholder:text-muted/60 transition focus:outline-none focus:ring-1 focus:ring-brand ${
-                  state?.fieldErrors?.postcode ? "border-red-500" : "border-line"
-                }`}
-              />
-              <span
-                id={`${formUid}-postcode-help`}
-                className="mt-1 block text-xs text-muted"
-              >
-                {t.fields.postcodeHelp}
-              </span>
-              {state?.fieldErrors?.postcode && (
-                <p
-                  id={`${formUid}-postcode-error`}
-                  className="mt-1 text-xs font-medium text-red-600"
-                  role="alert"
-                >
-                  {state.fieldErrors.postcode}
-                </p>
-              )}
-            </div>
-          </div>
+          <FormField
+            id={`${formUid}-postcode`}
+            name="postcode"
+            inputMode="numeric"
+            autoComplete="postal-code"
+            label={t.fields.postcode}
+            value={formValues.postcode}
+            onChange={handleInputChange}
+            placeholder={t.fields.postcodePlaceholder}
+            helpText={t.fields.postcodeHelp}
+            error={state?.fieldErrors?.postcode}
+          />
         </div>
 
         {/* Sección: Método de Envío */}
-        <fieldset className="space-y-3 pt-2">
-          <legend className="border-b border-line pb-2 text-xs font-semibold uppercase tracking-widest text-ink w-full">
-            {t.sections.shippingMethod}
-          </legend>
+        <div className="space-y-2.5 pt-2">
+          <div className="border-b border-line pb-2">
+            <h3 className="text-xs font-semibold uppercase tracking-widest text-ink">
+              {t.sections.shippingMethod}
+            </h3>
+          </div>
 
-          <label className="flex items-center gap-3 py-1 cursor-pointer min-h-[44px]">
-            <input
-              type="radio"
-              name="shipping_method"
-              value="standard"
-              checked={effectiveShippingMethod === "standard"}
-              onChange={() => setShippingMethod("standard")}
-              className="accent-brand h-4 w-4"
-            />
-            <span className="text-sm text-ink">
-              {t.shipping.standard} —{" "}
-              <span className="font-medium">
-                {standardShippingCents === 0
-                  ? t.shipping.free
-                  : formatAud(standardShippingCents)}
-              </span>
+          <p className="text-sm text-ink py-1">
+            {t.shipping.standard} —{" "}
+            <span className="font-medium">
+              {totals.shippingCents === 0
+                ? t.shipping.free
+                : formatAud(totals.shippingCents)}
             </span>
-          </label>
-
-          {expressAvailable && (
-            <label className="flex items-center gap-3 py-1 cursor-pointer min-h-[44px]">
-              <input
-                type="radio"
-                name="shipping_method"
-                value="express"
-                checked={effectiveShippingMethod === "express"}
-                onChange={() => setShippingMethod("express")}
-                className="accent-brand h-4 w-4"
-              />
-              <span className="text-sm text-ink">
-                {t.shipping.express} —{" "}
-                <span className="font-medium">
-                  {formatAud(shippingConfig.expressCents)}
-                </span>
-              </span>
-            </label>
-          )}
-
-          {state?.fieldErrors?.shipping_method && (
-            <p className="mt-1 text-xs font-medium text-red-600" role="alert">
-              {state.fieldErrors.shipping_method}
-            </p>
-          )}
+          </p>
 
           <p className="text-xs text-muted leading-relaxed">
             {remainingForFreeShipping === 0
@@ -815,12 +433,7 @@ export function TransferCheckoutForm({
                   count: remainingForFreeShipping,
                 })}
           </p>
-          {!expressAvailable && (
-            <p className="text-xs text-muted leading-relaxed">
-              {t.shipping.restOfWorldNotice}
-            </p>
-          )}
-        </fieldset>
+        </div>
 
         {/* Sección: Tarjeta de regalo (opcional) */}
         <div className="space-y-3 pt-2">

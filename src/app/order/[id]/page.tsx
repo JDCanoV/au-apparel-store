@@ -339,10 +339,7 @@ export default async function OrderPage({
             <div className="flex justify-between text-muted">
               <span>
                 {format(t.totals.shipping, {
-                  method:
-                    order.shipping_method === "express"
-                      ? t.totals.express
-                      : t.totals.standard,
+                  method: t.totals.standard,
                 })}
               </span>
               <span className="font-medium text-ink">
@@ -382,7 +379,9 @@ export default async function OrderPage({
                 {t.shippingAddress.title}
               </h3>
               <p className="font-medium text-ink">
-                {shippingAddress.first_name} {shippingAddress.last_name}
+                {[shippingAddress.first_name, shippingAddress.last_name]
+                  .filter(Boolean)
+                  .join(" ")}
               </p>
               <p className="text-muted">{shippingAddress.line1}</p>
               {shippingAddress.line2 && (
@@ -398,7 +397,11 @@ export default async function OrderPage({
                   .filter(Boolean)
                   .join(", ")}
               </p>
-              <p className="text-muted">{shippingAddress.country}</p>
+              {shippingAddress.country && (
+                <p className="text-muted">
+                  {shippingAddress.country === "AU" ? "Australia" : shippingAddress.country}
+                </p>
+              )}
               {shippingAddress.phone && (
                 <p className="text-xs text-muted pt-1">
                   {t.shippingAddress.phone}: {shippingAddress.phone}
