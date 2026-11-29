@@ -13,7 +13,13 @@ import type { FxRates } from "@/lib/fx";
 import { checkoutMessages, type CheckoutMessages } from "@/lib/i18n/messages/checkout";
 import { format } from "@/lib/i18n/format";
 import { DEFAULT_LOCALE, type Locale } from "@/lib/i18n/config";
-import { calcOrderTotals, formatAud, type ShippingMethod } from "@/lib/money";
+import {
+  formatAud,
+  gstFromInclusiveCents,
+  itemsUntilFreeShipping,
+  shippingCentsFor,
+  type ShippingMethod,
+} from "@/lib/money";
 import { resolveShippingZone, shippingConfigFromZone } from "@/lib/shipping";
 
 export interface PublicShippingZone {
@@ -23,13 +29,13 @@ export interface PublicShippingZone {
   is_rest_of_world: boolean;
   standard_cents: number;
   express_cents: number | null;
-  free_threshold_cents: number | null;
   is_active: boolean;
 }
 
 export interface TransferCheckoutFormProps {
   zones: PublicShippingZone[];
   subtotalCents: number;
+  itemCount: number;
   rates?: FxRates | null;
   t?: CheckoutMessages;
   locale?: Locale;
@@ -83,6 +89,7 @@ const initialState: TransferCheckoutState = {};
 export function TransferCheckoutForm({
   zones,
   subtotalCents,
+  itemCount,
   rates = null,
   t = checkoutMessages[DEFAULT_LOCALE],
   locale = DEFAULT_LOCALE,
@@ -126,7 +133,6 @@ export function TransferCheckoutForm({
         config: {
           standardCents: 0,
           expressCents: 0,
-          freeThresholdCents: Number.MAX_SAFE_INTEGER,
         },
         expressAvailable: false,
       };
@@ -139,12 +145,27 @@ export function TransferCheckoutForm({
     : "standard";
 
   const totals = useMemo(() => {
-    return calcOrderTotals(
-      [{ unitPriceCents: subtotalCents, quantity: 1 }],
+    const shippingCents = shippingCentsFor(
+      itemCount,
       effectiveShippingMethod,
       shippingConfig,
     );
-  }, [subtotalCents, effectiveShippingMethod, shippingConfig]);
+    const grandTotalCents = subtotalCents + shippingCents;
+    return {
+      subtotalCents,
+      discountCents: 0,
+      shippingCents,
+      grandTotalCents,
+      gstTotalCents: gstFromInclusiveCents(grandTotalCents),
+    };
+  }, [subtotalCents, itemCount, effectiveShippingMethod, shippingConfig]);
+
+  const standardShippingCents = shippingCentsFor(
+    itemCount,
+    "standard",
+    shippingConfig,
+  );
+  const remainingForFreeShipping = itemsUntilFreeShipping(itemCount);
 
   const appliedGiftCardAmount = appliedGiftCard
     ? Math.min(appliedGiftCard.balanceCents, totals.grandTotalCents)
@@ -755,9 +776,9 @@ export function TransferCheckoutForm({
             <span className="text-sm text-ink">
               {t.shipping.standard} —{" "}
               <span className="font-medium">
-                {totals.shippingCents === 0
+                {standardShippingCents === 0
                   ? t.shipping.free
-                  : formatAud(shippingConfig.standardCents)}
+                  : formatAud(standardShippingCents)}
               </span>
             </span>
           </label>
@@ -788,12 +809,17 @@ export function TransferCheckoutForm({
           )}
 
           <p className="text-xs text-muted leading-relaxed">
-            {shippingConfig.freeThresholdCents < Number.MAX_SAFE_INTEGER
-              ? format(t.shipping.freeThresholdNotice, {
-                  threshold: formatAud(shippingConfig.freeThresholdCents),
-                })
-              : t.shipping.restOfWorldNotice}
+            {remainingForFreeShipping === 0
+              ? t.shipping.freeShippingUnlocked
+              : format(t.shipping.addItemsForFreeShipping, {
+                  count: remainingForFreeShipping,
+                })}
           </p>
+          {!expressAvailable && (
+            <p className="text-xs text-muted leading-relaxed">
+              {t.shipping.restOfWorldNotice}
+            </p>
+          )}
         </fieldset>
 
         {/* Sección: Tarjeta de regalo (opcional) */}

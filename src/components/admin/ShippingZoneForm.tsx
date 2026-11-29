@@ -18,7 +18,6 @@ export interface ShippingZoneFormData {
   is_rest_of_world: boolean;
   standard_cents: number;
   express_cents?: number | null;
-  free_threshold_cents?: number | null;
   is_active: boolean;
   position: number;
 }
@@ -184,33 +183,6 @@ export function ShippingZoneForm({ zone, t }: ShippingZoneFormProps) {
           <p className="mt-1 text-xs text-muted">{t.form.expressPriceHelp}</p>
           {state?.fieldErrors?.express_price?.[0] && (
             <p className="mt-1 text-xs text-red-600">{state.fieldErrors.express_price[0]}</p>
-          )}
-        </div>
-
-        {/* Envío Gratis */}
-        <div>
-          <label htmlFor="free_threshold_price" className="block text-xs font-medium uppercase tracking-wider text-muted">
-            {t.form.freeThresholdPriceLabel}
-          </label>
-          <div className="relative mt-1">
-            <span className="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3 text-sm text-muted">
-              $
-            </span>
-            <input
-              id="free_threshold_price"
-              name="free_threshold_price"
-              type="text"
-              defaultValue={zone ? formatCentsToAudInput(zone.free_threshold_cents) : ""}
-              disabled={isPending}
-              placeholder={t.form.freeThresholdPricePlaceholder}
-              className="block min-h-[44px] w-full rounded-md border border-line bg-white pl-7 pr-3 py-2 text-sm text-ink shadow-xs focus:border-brand focus:outline-hidden focus:ring-1 focus:ring-brand disabled:opacity-50"
-            />
-          </div>
-          <p className="mt-1 text-xs text-muted">{t.form.freeThresholdPriceHelp}</p>
-          {state?.fieldErrors?.free_threshold_price?.[0] && (
-            <p className="mt-1 text-xs text-red-600">
-              {state.fieldErrors.free_threshold_price[0]}
-            </p>
           )}
         </div>
 

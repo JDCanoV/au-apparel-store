@@ -1,5 +1,5 @@
 const en = {
-  announcement: "Prices in AUD, GST included · Pay by bank transfer",
+  announcement: "Free shipping on orders of {count} or more items",
   nav: {
     shop: "Shop",
     newIn: "New in",
@@ -37,7 +37,7 @@ const en = {
 };
 
 const es: typeof en = {
-  announcement: "Precios en AUD, GST incluido · Pago por transferencia bancaria",
+  announcement: "Envío gratis por la compra de {count} o más prendas",
   nav: {
     shop: "Tienda",
     newIn: "Novedades",

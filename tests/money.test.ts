@@ -4,10 +4,11 @@ import {
   calcOrderTotals,
   formatAud,
   gstFromInclusiveCents,
+  itemsUntilFreeShipping,
   shippingCentsFor,
 } from "../src/lib/money";
 
-const config = { freeThresholdCents: 15000, standardCents: 995, expressCents: 1495 };
+const config = { standardCents: 995, expressCents: 1495 };
 
 describe("gstFromInclusiveCents (GST incluido, regla AU = total / 11)", () => {
   it("extrae el 10% de un monto inclusivo", () => {
@@ -24,47 +25,87 @@ describe("gstFromInclusiveCents (GST incluido, regla AU = total / 11)", () => {
 });
 
 describe("shippingCentsFor", () => {
-  it("standard gratis sobre el umbral", () => {
-    expect(shippingCentsFor(15000, "standard", config)).toBe(0);
-    expect(shippingCentsFor(20000, "standard", config)).toBe(0);
+  it("standard cobra con menos de 3 unidades", () => {
+    expect(shippingCentsFor(0, "standard", config)).toBe(995);
+    expect(shippingCentsFor(2, "standard", config)).toBe(995);
   });
 
-  it("standard cobra bajo el umbral", () => {
-    expect(shippingCentsFor(14999, "standard", config)).toBe(995);
+  it("standard gratis con 3 o más unidades", () => {
+    expect(shippingCentsFor(3, "standard", config)).toBe(0);
+    expect(shippingCentsFor(5, "standard", config)).toBe(0);
   });
 
-  it("express siempre cobra", () => {
-    expect(shippingCentsFor(50000, "express", config)).toBe(1495);
+  it("express siempre cobra incluso con 5 o más unidades", () => {
+    expect(shippingCentsFor(5, "express", config)).toBe(1495);
+  });
+});
+
+describe("itemsUntilFreeShipping", () => {
+  it("calcula cuántas unidades faltan para envío gratis", () => {
+    expect(itemsUntilFreeShipping(0)).toBe(3);
+    expect(itemsUntilFreeShipping(2)).toBe(1);
+    expect(itemsUntilFreeShipping(3)).toBe(0);
+    expect(itemsUntilFreeShipping(7)).toBe(0);
   });
 });
 
 describe("calcOrderTotals", () => {
-  it("suma líneas y aplica envío standard", () => {
+  it("cobra envío standard con 2 unidades", () => {
     const totals = calcOrderTotals(
       [
-        { unitPriceCents: 5000, quantity: 2 },
-        { unitPriceCents: 3000, quantity: 1 },
+        { unitPriceCents: 10000, quantity: 1 },
+        { unitPriceCents: 10000, quantity: 1 },
       ],
       "standard",
       config,
     );
 
-    expect(totals.subtotalCents).toBe(13000);
+    expect(totals.subtotalCents).toBe(20000);
     expect(totals.shippingCents).toBe(995);
-    expect(totals.grandTotalCents).toBe(13995);
-    expect(totals.gstTotalCents).toBe(1272);
+    expect(totals.grandTotalCents).toBe(20995);
+    expect(totals.gstTotalCents).toBe(Math.round(20995 / 11));
   });
 
-  it("envío gratis cuando el subtotal alcanza el umbral", () => {
+  it("envío standard gratis con 3 unidades en una línea", () => {
     const totals = calcOrderTotals(
-      [{ unitPriceCents: 15000, quantity: 1 }],
+      [{ unitPriceCents: 1000, quantity: 3 }],
       "standard",
       config,
     );
 
+    expect(totals.subtotalCents).toBe(3000);
     expect(totals.shippingCents).toBe(0);
-    expect(totals.grandTotalCents).toBe(15000);
-    expect(totals.gstTotalCents).toBe(1364);
+    expect(totals.grandTotalCents).toBe(3000);
+    expect(totals.gstTotalCents).toBe(Math.round(3000 / 11));
+  });
+
+  it("envío standard gratis con 3 unidades combinadas (1+2)", () => {
+    const totals = calcOrderTotals(
+      [
+        { unitPriceCents: 5000, quantity: 1 },
+        { unitPriceCents: 3000, quantity: 2 },
+      ],
+      "standard",
+      config,
+    );
+
+    expect(totals.subtotalCents).toBe(11000);
+    expect(totals.shippingCents).toBe(0);
+    expect(totals.grandTotalCents).toBe(11000);
+    expect(totals.gstTotalCents).toBe(1000);
+  });
+
+  it("express cobra tarifa express incluso con 5 unidades", () => {
+    const totals = calcOrderTotals(
+      [{ unitPriceCents: 2000, quantity: 5 }],
+      "express",
+      config,
+    );
+
+    expect(totals.subtotalCents).toBe(10000);
+    expect(totals.shippingCents).toBe(1495);
+    expect(totals.grandTotalCents).toBe(11495);
+    expect(totals.gstTotalCents).toBe(Math.round(11495 / 11));
   });
 
   it("el descuento no puede superar el subtotal", () => {

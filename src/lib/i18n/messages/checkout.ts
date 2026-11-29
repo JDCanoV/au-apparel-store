@@ -47,8 +47,8 @@ const en = {
     standard: "Standard (2-6 business days)",
     express: "Express Post (1-2 business days)",
     free: "Free",
-    freeThresholdNotice:
-      "Free shipping from {threshold} for Australia. Flat rate applies to other destinations.",
+    freeShippingUnlocked: "Free shipping unlocked",
+    addItemsForFreeShipping: "Add {count} more item(s) for free shipping",
     restOfWorldNotice:
       "Flat international rate. Express shipping is not available for this destination.",
   },
@@ -160,8 +160,8 @@ const es: typeof en = {
     standard: "Standard (2-6 días hábiles)",
     express: "Express Post (1-2 días hábiles)",
     free: "Gratis",
-    freeThresholdNotice:
-      "Envío gratis desde {threshold} en compras para Australia. Para otros países aplica tarifa internacional.",
+    freeShippingUnlocked: "Envío gratis desbloqueado",
+    addItemsForFreeShipping: "Agrega {count} prenda(s) más para envío gratis",
     restOfWorldNotice:
       "Tarifa plana internacional. Envío express no disponible para este destino.",
   },

@@ -23,10 +23,6 @@ export const envSchema = z.object({
   ),
 
   // Envío ecommerce AU (centavos AUD, GST incluido)
-  NEXT_PUBLIC_FREE_SHIPPING_THRESHOLD_CENTS: z.preprocess(
-    emptyToUndefined,
-    z.coerce.number().int().nonnegative().default(15000),
-  ),
   NEXT_PUBLIC_STANDARD_SHIPPING_CENTS: z.preprocess(
     emptyToUndefined,
     z.coerce.number().int().nonnegative().default(995),
@@ -53,7 +49,6 @@ export function requireEnv(key: keyof typeof env): string {
 }
 
 export const shippingConfig = {
-  freeThresholdCents: env.NEXT_PUBLIC_FREE_SHIPPING_THRESHOLD_CENTS,
   standardCents: env.NEXT_PUBLIC_STANDARD_SHIPPING_CENTS,
   expressCents: env.NEXT_PUBLIC_EXPRESS_SHIPPING_CENTS,
 } as const;

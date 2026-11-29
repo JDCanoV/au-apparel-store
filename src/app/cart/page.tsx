@@ -73,7 +73,6 @@ export default async function CartPage() {
         is_rest_of_world: shippingZones.is_rest_of_world,
         standard_cents: shippingZones.standard_cents,
         express_cents: shippingZones.express_cents,
-        free_threshold_cents: shippingZones.free_threshold_cents,
         is_active: shippingZones.is_active,
       })
       .from(shippingZones)
@@ -127,6 +126,7 @@ export default async function CartPage() {
     (sum, line) => sum + line.unitPriceCents * line.quantity,
     0,
   );
+  const itemCount = lines.reduce((sum, line) => sum + line.quantity, 0);
 
   return (
     <div className="mx-auto max-w-6xl pb-12">
@@ -231,6 +231,7 @@ export default async function CartPage() {
           <TransferCheckoutForm
             zones={zones}
             subtotalCents={subtotalCents}
+            itemCount={itemCount}
             rates={rates}
             t={checkoutT}
             locale={locale}
