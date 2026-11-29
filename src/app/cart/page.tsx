@@ -15,6 +15,7 @@ import { checkoutMessages } from "@/lib/i18n/messages/checkout";
 import { getLocale } from "@/lib/i18n/server";
 import { formatAud } from "@/lib/money";
 import { publicImageUrl } from "@/lib/product-images";
+import { getStoreSettings } from "@/lib/store-settings";
 
 export async function generateMetadata(): Promise<Metadata> {
   const locale = await getLocale();
@@ -64,7 +65,7 @@ export default async function CartPage() {
   const db = getDb();
   const variantIds = lines.map((l) => l.variantId);
 
-  const [zones, rates, variantRows] = await Promise.all([
+  const [zones, rates, settings, variantRows] = await Promise.all([
     db
       .select({
         id: shippingZones.id,
@@ -78,6 +79,7 @@ export default async function CartPage() {
       .from(shippingZones)
       .where(eq(shippingZones.is_active, true)),
     getFxRates(),
+    getStoreSettings(),
     variantIds.length > 0
       ? db
           .select({ variantId: variants.id, productId: variants.product_id })
@@ -85,6 +87,8 @@ export default async function CartPage() {
           .where(inArray(variants.id, variantIds))
       : Promise.resolve([]),
   ]);
+
+  const pickupAddress = settings?.pickup_address?.trim() || null;
 
   const variantToProduct = new Map(
     variantRows.map((v) => [v.variantId, v.productId]),
@@ -232,6 +236,7 @@ export default async function CartPage() {
             zones={zones}
             subtotalCents={subtotalCents}
             itemCount={itemCount}
+            pickupAddress={pickupAddress}
             rates={rates}
             t={checkoutT}
             locale={locale}

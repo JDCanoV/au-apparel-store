@@ -69,6 +69,21 @@ export async function readOrderRef(orderId: string): Promise<string> {
   return row.order_ref;
 }
 
+/** Ensures store_settings has a pickup_address for E2E pickup checkout tests. */
+export async function ensurePickupAddress(
+  fallback = "12 Example St, Sydney NSW 2000 — Mon–Fri 10am–5pm",
+): Promise<string> {
+  const [row] = await sql<{ pickup_address: string | null }[]>`
+    update store_settings
+       set pickup_address = coalesce(nullif(trim(pickup_address), ''), ${fallback})
+     where id = true
+     returning pickup_address`;
+  if (!row?.pickup_address) {
+    throw new Error("store_settings row missing; run npm run db:seed");
+  }
+  return row.pickup_address;
+}
+
 /** Push the order past its TTL and run the same job pg_cron runs. */
 export async function expireOrder(orderId: string): Promise<void> {
   await sql`update orders set expires_at = now() - interval '1 minute' where id = ${orderId}`;

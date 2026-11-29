@@ -30,14 +30,21 @@ export type CheckoutDb = PostgresJsDatabase<typeof schema>;
 export type CheckoutTx = Parameters<Parameters<CheckoutDb["transaction"]>[0]>[0];
 export type CheckoutExecutor = CheckoutDb | CheckoutTx;
 
-export interface CheckoutCustomerInput {
-  customer_name: string;
-  line1: string;
-  suburb: string;
-  city: string;
-  postcode: string;
-  whatsapp: string;
-}
+export type CheckoutCustomerInput =
+  | {
+      delivery_method?: "shipping";
+      customer_name: string;
+      line1: string;
+      suburb: string;
+      city: string;
+      postcode: string;
+      whatsapp: string;
+    }
+  | {
+      delivery_method: "pickup";
+      customer_name: string;
+      whatsapp: string;
+    };
 
 export interface CheckoutLineItem {
   variantId: string;
@@ -54,7 +61,7 @@ export interface CheckoutLineItem {
 export interface PlaceCheckoutOrderParams {
   input: CheckoutCustomerInput;
   lines: CheckoutLineItem[];
-  shippingZone: ZonePricing & { id: string };
+  shippingZone?: (ZonePricing & { id: string }) | null;
   cartId?: string | null;
   giftCardCode?: string | null;
 }
@@ -90,11 +97,19 @@ export async function placeCheckoutOrder(
     throw new Error("EMPTY_CART");
   }
 
-  const { config: shippingConfig } = shippingConfigFromZone(shippingZone);
+  const isPickup = input.delivery_method === "pickup";
+  if (!isPickup && !shippingZone) {
+    throw new Error("SHIPPING_ZONE_REQUIRED");
+  }
 
+  const shippingConfig = shippingZone
+    ? shippingConfigFromZone(shippingZone).config
+    : { standardCents: 0, expressCents: 0 };
+
+  const shippingMethod = isPickup ? "pickup" : "standard";
   const totals = calcOrderTotals(
     lines.map((l) => ({ unitPriceCents: l.unitPriceCents, quantity: l.quantity })),
-    "standard",
+    shippingMethod,
     shippingConfig,
   );
 
@@ -139,8 +154,8 @@ export async function placeCheckoutOrder(
         email: null,
         customer_name: input.customer_name,
         phone: input.whatsapp,
-        shipping_method: "standard",
-        shipping_zone_id: shippingZone.id,
+        shipping_method: shippingMethod,
+        shipping_zone_id: isPickup ? null : shippingZone!.id,
         payment_method: paymentMethod,
         payment_status: paymentStatus,
         fulfillment_status: "unfulfilled",
@@ -175,20 +190,22 @@ export async function placeCheckoutOrder(
       }),
     );
 
-    // 3) Insert shipping address
-    await tx.insert(orderAddresses).values({
-      order_id: order.id,
-      kind: "shipping",
-      first_name: input.customer_name,
-      last_name: null,
-      line1: input.line1,
-      suburb: input.suburb,
-      city: input.city,
-      state: null,
-      postcode: input.postcode,
-      country: "AU",
-      phone: input.whatsapp,
-    });
+    // 3) Insert shipping address (skipped for pickup orders)
+    if (input.delivery_method !== "pickup") {
+      await tx.insert(orderAddresses).values({
+        order_id: order.id,
+        kind: "shipping",
+        first_name: input.customer_name,
+        last_name: null,
+        line1: input.line1,
+        suburb: input.suburb,
+        city: input.city,
+        state: null,
+        postcode: input.postcode,
+        country: "AU",
+        phone: input.whatsapp,
+      });
+    }
 
     // 4) Reserve stock for 24 hours
     const reservationIds: string[] = [];

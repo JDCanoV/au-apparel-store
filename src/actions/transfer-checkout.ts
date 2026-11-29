@@ -19,15 +19,12 @@ import {
 import { checkoutMessages, type CheckoutMessages } from "@/lib/i18n/messages/checkout";
 import { format, getLocale } from "@/lib/i18n/server";
 import { resolveShippingZone } from "@/lib/shipping";
+import { getStoreSettings } from "@/lib/store-settings";
 import { normalizeMobile } from "@/lib/whatsapp";
 
 function createTransferCheckoutSchema(t: CheckoutMessages) {
-  return z.object({
+  const contactFields = {
     customer_name: z.string().trim().min(1, t.validation.customerNameRequired),
-    line1: z.string().trim().min(1, t.validation.line1Required),
-    suburb: z.string().trim().min(1, t.validation.suburbRequired),
-    city: z.string().trim().min(1, t.validation.cityRequired),
-    postcode: z.string().trim().regex(/^\d{4}$/, t.validation.postcodeAuRequired),
     whatsapp: z
       .string()
       .trim()
@@ -42,7 +39,22 @@ function createTransferCheckoutSchema(t: CheckoutMessages) {
         }
         return normalized;
       }),
-  });
+  };
+
+  return z.discriminatedUnion("delivery_method", [
+    z.object({
+      delivery_method: z.literal("shipping"),
+      ...contactFields,
+      line1: z.string().trim().min(1, t.validation.line1Required),
+      suburb: z.string().trim().min(1, t.validation.suburbRequired),
+      city: z.string().trim().min(1, t.validation.cityRequired),
+      postcode: z.string().trim().regex(/^\d{4}$/, t.validation.postcodeAuRequired),
+    }),
+    z.object({
+      delivery_method: z.literal("pickup"),
+      ...contactFields,
+    }),
+  ]);
 }
 
 const baseSchema = createTransferCheckoutSchema(checkoutMessages.en);
@@ -106,7 +118,11 @@ export async function placeTransferOrder(
   const t = checkoutMessages[locale];
   const schema = createTransferCheckoutSchema(t);
 
+  const rawDeliveryMethod =
+    String(formData.get("delivery_method") ?? "").trim() || "shipping";
+
   const rawData = {
+    delivery_method: rawDeliveryMethod,
     customer_name: String(formData.get("customer_name") ?? "").trim(),
     line1: String(formData.get("line1") ?? "").trim(),
     suburb: String(formData.get("suburb") ?? "").trim(),
@@ -162,17 +178,27 @@ export async function placeTransferOrder(
     }
   }
 
-  // Obtener zonas de envío activas y resolver para Australia (AU)
-  const zones = await db
-    .select()
-    .from(shippingZones)
-    .where(eq(shippingZones.is_active, true));
+  if (input.delivery_method === "pickup") {
+    const settings = await getStoreSettings();
+    if (!settings?.pickup_address?.trim()) {
+      return { error: t.errors.pickupUnavailable };
+    }
+  }
 
-  const matchedZone = resolveShippingZone(zones, "AU");
-  if (!matchedZone) {
-    return {
-      error: t.errors.noShippingCoverage,
-    };
+  let matchedZone: ReturnType<typeof resolveShippingZone> = null;
+  if (input.delivery_method !== "pickup") {
+    // Obtener zonas de envío activas y resolver para Australia (AU)
+    const zones = await db
+      .select()
+      .from(shippingZones)
+      .where(eq(shippingZones.is_active, true));
+
+    matchedZone = resolveShippingZone(zones, "AU");
+    if (!matchedZone) {
+      return {
+        error: t.errors.noShippingCoverage,
+      };
+    }
   }
 
   let orderId: string;

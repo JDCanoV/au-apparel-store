@@ -12,6 +12,7 @@ import { format } from "../src/lib/i18n/format";
 import {
   archiveProducts,
   createColoredProductForE2E,
+  ensurePickupAddress,
   expireOrder,
   expireOverdueOrders,
   getProductVariant,
@@ -350,4 +351,59 @@ test("producto con colores: elegir color cambia precio y tallas y el carrito mue
 
   // El carrito muestra "Negro / M"
   await expect(page.getByText(/Negro \/ M/)).toBeVisible();
+});
+
+test("pickup order: name and mobile only, shows pickup address, admin confirms payment and decrements stock", async ({ page }) => {
+  const pickupAddress = await ensurePickupAddress();
+  const variant = await pickVariantWithStock();
+  const before = await readStock(variant.id);
+
+  await page.goto(`/shop/${variant.product_slug}`);
+  await selectProductVariant(page, variant);
+  await page.getByRole("button", { name: productMessages.en.purchase.addToCart }).click();
+  await expect(page.getByText(productMessages.en.purchase.added)).toBeVisible();
+
+  await page.goto("/cart");
+  await page.getByRole("radio", { name: checkoutMessages.en.delivery.pickup, exact: true }).check();
+
+  await expect(page.getByLabel(checkoutMessages.en.fields.addressLine1, { exact: true })).not.toBeVisible();
+  await expect(page.getByText(pickupAddress)).toBeVisible();
+  await expect(page.getByText(/more item\(s\) for free shipping/)).not.toBeVisible();
+
+  await page.getByLabel(checkoutMessages.en.fields.customerName, { exact: true }).fill("Pickup Tester");
+  await page.getByLabel(checkoutMessages.en.fields.whatsapp, { exact: true }).fill("0412 345 678");
+  await page.getByRole("button", { name: checkoutMessages.en.submit.idle, exact: true }).click();
+
+  await page.waitForURL(/\/order\/[0-9a-f-]{36}$/);
+  const orderId = page.url().split("/").pop()!;
+  const orderRef = await readOrderRef(orderId);
+
+  const expectedPickUpText = format(orderMessages.en.pickup.pickUpAt, { address: pickupAddress });
+  await expect(page.getByText(expectedPickUpText)).toBeVisible();
+  await expect(page.getByText(format(orderMessages.en.totals.shipping, { method: orderMessages.en.totals.pickup }))).toBeVisible();
+
+  expect(await readStock(variant.id)).toEqual({
+    stock_on_hand: before.stock_on_hand,
+    stock_reserved: before.stock_reserved + 1,
+  });
+
+  await loginAdmin(page);
+  await page.goto("/admin/orders");
+  const row = page
+    .getByRole("row")
+    .filter({ has: page.getByRole("link", { name: orderRef, exact: true }) });
+  await expect(row).toContainText(adminOrdersMessages.en.orders.badges.pickup);
+
+  await page.getByRole("link", { name: orderRef, exact: true }).click();
+  await page.waitForURL(new RegExp(`/admin/orders/${orderId}$`));
+  await expect(page.getByText(adminOrdersMessages.en.detail.delivery.pickup, { exact: true })).toBeVisible();
+  await expect(page.getByText(adminOrdersMessages.en.detail.sections.shipping.notSpecified)).not.toBeVisible();
+
+  await page.getByRole("button", { name: adminOrdersMessages.en.actions.confirm.submit, exact: true }).click();
+  await expect(page.getByText(adminOrdersMessages.en.orders.badges.paid, { exact: true })).toBeVisible();
+
+  expect(await readStock(variant.id)).toEqual({
+    stock_on_hand: before.stock_on_hand - 1,
+    stock_reserved: before.stock_reserved,
+  });
 });
