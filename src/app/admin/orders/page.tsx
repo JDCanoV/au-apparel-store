@@ -177,7 +177,8 @@ export default async function AdminOrdersPage({
           <div className="space-y-4 md:hidden">
             {orderRows.map((order) => {
               const orderRef = order.order_ref ?? order.id.slice(0, 8);
-              const clientName = order.customer_name || order.email;
+              const clientName = order.customer_name || order.email || order.phone || "—";
+              const contactLine = order.customer_name ? (order.email ?? order.phone) : null;
               const formattedDate = formatSydneyDateTime(order.placed_at ?? order.created_at, locale);
               const formattedExpiry = formatSydneyExpiry(order.expires_at, order.payment_status, locale, t);
               const grandTotalCents = Number(order.grand_total_cents);
@@ -202,8 +203,8 @@ export default async function AdminOrdersPage({
 
                   <div className="text-xs space-y-1">
                     <div className="font-medium text-ink">{clientName}</div>
-                    {order.customer_name && (
-                      <div className="text-muted">{order.email}</div>
+                    {contactLine && (
+                      <div className="text-muted">{contactLine}</div>
                     )}
                     <div className="text-muted">
                       {t.table.date}: {formattedDate}
@@ -274,7 +275,8 @@ export default async function AdminOrdersPage({
               <tbody className="divide-y divide-line bg-white">
                 {orderRows.map((order) => {
                   const orderRef = order.order_ref ?? order.id.slice(0, 8);
-                  const clientName = order.customer_name || order.email;
+                  const clientName = order.customer_name || order.email || order.phone || "—";
+                  const contactLine = order.customer_name ? (order.email ?? order.phone) : null;
                   const formattedDate = formatSydneyDateTime(order.placed_at ?? order.created_at, locale);
                   const formattedExpiry = formatSydneyExpiry(order.expires_at, order.payment_status, locale, t);
                   const grandTotalCents = Number(order.grand_total_cents);
@@ -297,8 +299,8 @@ export default async function AdminOrdersPage({
                       </td>
                       <td className="px-4 py-3">
                         <div className="font-medium text-ink">{clientName}</div>
-                        {order.customer_name && (
-                          <div className="text-xs text-muted">{order.email}</div>
+                        {contactLine && (
+                          <div className="text-xs text-muted">{contactLine}</div>
                         )}
                       </td>
                       <td className="whitespace-nowrap px-4 py-3 text-ink">

@@ -23,7 +23,7 @@ import {
   isGiftCardUsable,
   normalizeGiftCardCode,
 } from "./gift-cards";
-import { calcOrderTotals, gstFromInclusiveCents, type ShippingMethod } from "./money";
+import { calcOrderTotals, gstFromInclusiveCents } from "./money";
 import { shippingConfigFromZone, type ZonePricing } from "./shipping";
 
 export type CheckoutDb = PostgresJsDatabase<typeof schema>;
@@ -32,18 +32,11 @@ export type CheckoutExecutor = CheckoutDb | CheckoutTx;
 
 export interface CheckoutCustomerInput {
   customer_name: string;
-  email: string;
-  whatsapp: string;
-  country: string;
-  first_name: string;
-  last_name: string;
   line1: string;
-  line2?: string | null;
-  suburb?: string | null;
-  city?: string | null;
-  state?: string | null;
-  postcode?: string | null;
-  shipping_method: ShippingMethod;
+  suburb: string;
+  city: string;
+  postcode: string;
+  whatsapp: string;
 }
 
 export interface CheckoutLineItem {
@@ -101,7 +94,7 @@ export async function placeCheckoutOrder(
 
   const totals = calcOrderTotals(
     lines.map((l) => ({ unitPriceCents: l.unitPriceCents, quantity: l.quantity })),
-    input.shipping_method,
+    "standard",
     shippingConfig,
   );
 
@@ -143,10 +136,10 @@ export async function placeCheckoutOrder(
     const [order] = await tx
       .insert(orders)
       .values({
-        email: input.email,
+        email: null,
         customer_name: input.customer_name,
         phone: input.whatsapp,
-        shipping_method: input.shipping_method,
+        shipping_method: "standard",
         shipping_zone_id: shippingZone.id,
         payment_method: paymentMethod,
         payment_status: paymentStatus,
@@ -183,27 +176,17 @@ export async function placeCheckoutOrder(
     );
 
     // 3) Insert shipping address
-    const normalizedState =
-      input.country === "AU"
-        ? (input.state ?? "").toUpperCase()
-        : input.state || null;
-    const normalizedPostcode =
-      input.country === "AU"
-        ? input.postcode ?? null
-        : input.postcode || null;
-
     await tx.insert(orderAddresses).values({
       order_id: order.id,
       kind: "shipping",
-      first_name: input.first_name,
-      last_name: input.last_name,
+      first_name: input.customer_name,
+      last_name: null,
       line1: input.line1,
-      line2: input.line2 || null,
-      suburb: input.suburb || null,
-      city: input.city || null,
-      state: normalizedState,
-      postcode: normalizedPostcode,
-      country: input.country,
+      suburb: input.suburb,
+      city: input.city,
+      state: null,
+      postcode: input.postcode,
+      country: "AU",
       phone: input.whatsapp,
     });
 

@@ -9,7 +9,8 @@ export interface PendingOrderItem {
   orderNumber: number;
   orderRef: string | null;
   customerName: string | null;
-  email: string;
+  email: string | null;
+  phone: string | null;
   grandTotalCents: number;
   giftCardTotalCents: number;
   toTransferCents: number;
@@ -57,6 +58,7 @@ export async function getPendingOrders(
       orderRef: orders.order_ref,
       customerName: orders.customer_name,
       email: orders.email,
+      phone: orders.phone,
       grandTotalCents: orders.grand_total_cents,
       giftCardTotalCents: orders.gift_card_total_cents,
       createdAt: orders.created_at,
@@ -77,6 +79,7 @@ export async function getPendingOrders(
       orderRef: r.orderRef,
       customerName: r.customerName,
       email: r.email,
+      phone: r.phone,
       grandTotalCents,
       giftCardTotalCents,
       toTransferCents: Math.max(0, grandTotalCents - giftCardTotalCents),

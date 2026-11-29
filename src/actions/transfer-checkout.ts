@@ -18,65 +18,31 @@ import {
 } from "@/lib/gift-cards";
 import { checkoutMessages, type CheckoutMessages } from "@/lib/i18n/messages/checkout";
 import { format, getLocale } from "@/lib/i18n/server";
-import { resolveShippingZone, shippingConfigFromZone } from "@/lib/shipping";
-
-const AU_STATES = ["NSW", "VIC", "QLD", "WA", "SA", "TAS", "ACT", "NT"] as const;
+import { resolveShippingZone } from "@/lib/shipping";
+import { normalizeMobile } from "@/lib/whatsapp";
 
 function createTransferCheckoutSchema(t: CheckoutMessages) {
-  return z
-    .object({
-      customer_name: z.string().trim().min(1, t.validation.customerNameRequired),
-      email: z.string().trim().email(t.validation.emailInvalid),
-      whatsapp: z
-        .string()
-        .trim()
-        .regex(
-          /^\+[1-9]\d{6,14}$/,
-          t.validation.whatsappInvalid,
-        ),
-      country: z.string().trim().length(2, t.validation.countryIsoInvalid).toUpperCase(),
-      first_name: z.string().trim().min(1, t.validation.firstNameRequired),
-      last_name: z.string().trim().min(1, t.validation.lastNameRequired),
-      line1: z.string().trim().min(1, t.validation.line1Required),
-      line2: z.string().trim().optional(),
-      suburb: z.string().trim().optional(),
-      city: z.string().trim().optional(),
-      state: z.string().trim().optional(),
-      postcode: z.string().trim().optional(),
-      shipping_method: z.enum(["standard", "express"], {
-        message: t.validation.shippingMethodInvalid,
+  return z.object({
+    customer_name: z.string().trim().min(1, t.validation.customerNameRequired),
+    line1: z.string().trim().min(1, t.validation.line1Required),
+    suburb: z.string().trim().min(1, t.validation.suburbRequired),
+    city: z.string().trim().min(1, t.validation.cityRequired),
+    postcode: z.string().trim().regex(/^\d{4}$/, t.validation.postcodeAuRequired),
+    whatsapp: z
+      .string()
+      .trim()
+      .transform((val, ctx) => {
+        const normalized = normalizeMobile(val);
+        if (!normalized) {
+          ctx.addIssue({
+            code: z.ZodIssueCode.custom,
+            message: t.validation.whatsappInvalid,
+          });
+          return z.NEVER;
+        }
+        return normalized;
       }),
-    })
-    .superRefine((data, ctx) => {
-      // suburb o city: al menos uno debe tener contenido
-      if (!data.suburb && !data.city) {
-        ctx.addIssue({
-          code: z.ZodIssueCode.custom,
-          path: ["suburb"],
-          message: t.validation.suburbOrCityRequired,
-        });
-      }
-
-      if (data.country === "AU") {
-        const stateUpper = (data.state ?? "").trim().toUpperCase();
-        if (!AU_STATES.includes(stateUpper as (typeof AU_STATES)[number])) {
-          ctx.addIssue({
-            code: z.ZodIssueCode.custom,
-            path: ["state"],
-            message: format(t.validation.stateAuRequired, {
-              states: AU_STATES.join(", "),
-            }),
-          });
-        }
-        if (!/^\d{4}$/.test((data.postcode ?? "").trim())) {
-          ctx.addIssue({
-            code: z.ZodIssueCode.custom,
-            path: ["postcode"],
-            message: t.validation.postcodeAuRequired,
-          });
-        }
-      }
-    });
+  });
 }
 
 const baseSchema = createTransferCheckoutSchema(checkoutMessages.en);
@@ -142,18 +108,11 @@ export async function placeTransferOrder(
 
   const rawData = {
     customer_name: String(formData.get("customer_name") ?? "").trim(),
-    email: String(formData.get("email") ?? "").trim(),
-    whatsapp: String(formData.get("whatsapp") ?? "").trim(),
-    country: String(formData.get("country") ?? "").trim(),
-    first_name: String(formData.get("first_name") ?? "").trim(),
-    last_name: String(formData.get("last_name") ?? "").trim(),
     line1: String(formData.get("line1") ?? "").trim(),
-    line2: String(formData.get("line2") ?? "").trim() || undefined,
-    suburb: String(formData.get("suburb") ?? "").trim() || undefined,
-    city: String(formData.get("city") ?? "").trim() || undefined,
-    state: String(formData.get("state") ?? "").trim() || undefined,
-    postcode: String(formData.get("postcode") ?? "").trim() || undefined,
-    shipping_method: String(formData.get("shipping_method") ?? "standard").trim(),
+    suburb: String(formData.get("suburb") ?? "").trim(),
+    city: String(formData.get("city") ?? "").trim(),
+    postcode: String(formData.get("postcode") ?? "").trim(),
+    whatsapp: String(formData.get("whatsapp") ?? "").trim(),
   };
 
   const rawGiftCardCode = formData.get("gift_card_code")
@@ -203,31 +162,16 @@ export async function placeTransferOrder(
     }
   }
 
-  // Obtener zonas de envío activas y resolver para el país ingresado
+  // Obtener zonas de envío activas y resolver para Australia (AU)
   const zones = await db
     .select()
     .from(shippingZones)
     .where(eq(shippingZones.is_active, true));
 
-  const matchedZone = resolveShippingZone(zones, input.country);
+  const matchedZone = resolveShippingZone(zones, "AU");
   if (!matchedZone) {
     return {
       error: t.errors.noShippingCoverage,
-      fieldErrors: {
-        country: t.errors.noShippingCoverage,
-      },
-    };
-  }
-
-  const { expressAvailable } = shippingConfigFromZone(matchedZone);
-
-  // Si express es null en la zona, rechazar express antes de calcular totales
-  if (input.shipping_method === "express" && !expressAvailable) {
-    return {
-      error: t.errors.expressNotAvailable,
-      fieldErrors: {
-        shipping_method: t.errors.expressNotAvailable,
-      },
     };
   }
 

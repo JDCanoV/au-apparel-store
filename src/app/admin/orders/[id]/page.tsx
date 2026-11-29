@@ -395,17 +395,19 @@ export default async function AdminOrderDetailPage({
                   {order.customer_name ?? t.sections.customer.notSpecified}
                 </dd>
               </div>
-              <div>
-                <dt className="text-xs text-muted">{t.sections.customer.email}</dt>
-                <dd className="mt-0.5">
-                  <a
-                    href={`mailto:${order.email}`}
-                    className="text-brand hover:underline font-medium"
-                  >
-                    {order.email}
-                  </a>
-                </dd>
-              </div>
+              {order.email && (
+                <div>
+                  <dt className="text-xs text-muted">{t.sections.customer.email}</dt>
+                  <dd className="mt-0.5">
+                    <a
+                      href={`mailto:${order.email}`}
+                      className="text-brand hover:underline font-medium"
+                    >
+                      {order.email}
+                    </a>
+                  </dd>
+                </div>
+              )}
               <div>
                 <dt className="text-xs text-muted">{t.sections.customer.phone}</dt>
                 <dd className="mt-1">
@@ -439,22 +441,27 @@ export default async function AdminOrderDetailPage({
             {shippingAddress ? (
               <div className="mt-3 text-sm text-ink space-y-1">
                 <p className="font-medium">
-                  {shippingAddress.first_name} {shippingAddress.last_name}
+                  {[shippingAddress.first_name, shippingAddress.last_name]
+                    .filter(Boolean)
+                    .join(" ")}
                 </p>
                 <p className="text-muted">{shippingAddress.line1}</p>
                 {shippingAddress.line2 && <p className="text-muted">{shippingAddress.line2}</p>}
                 <p className="text-muted">
                   {[
-                    shippingAddress.suburb || shippingAddress.city,
+                    shippingAddress.suburb,
+                    shippingAddress.city,
                     shippingAddress.state,
                     shippingAddress.postcode,
                   ]
                     .filter(Boolean)
-                    .join(" ")}
+                    .join(", ")}
                 </p>
-                <p className="text-xs font-semibold uppercase tracking-wider text-muted pt-1">
-                  {shippingAddress.country === "AU" ? "Australia" : shippingAddress.country}
-                </p>
+                {shippingAddress.country && (
+                  <p className="text-xs font-semibold uppercase tracking-wider text-muted pt-1">
+                    {shippingAddress.country === "AU" ? "Australia" : shippingAddress.country}
+                  </p>
+                )}
               </div>
             ) : (
               <p className="mt-3 text-sm text-muted">

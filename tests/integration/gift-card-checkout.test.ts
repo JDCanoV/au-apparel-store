@@ -6,6 +6,7 @@ import { eq } from "drizzle-orm";
 import * as schema from "../../src/lib/db/schema";
 import { cancelOrder, confirmBankTransfer } from "../../src/lib/admin-orders";
 import { placeCheckoutOrder } from "../../src/lib/checkout";
+import { normalizeMobile } from "../../src/lib/whatsapp";
 import {
   getGiftCardByCode,
   giftCardAvailableCents,
@@ -113,16 +114,11 @@ describe.skipIf(!url)(
           {
             input: {
               customer_name: "Buyer One",
-              email: "buyer1@example.com",
-              whatsapp: "+61412345678",
-              country: "AU",
-              first_name: "Buyer",
-              last_name: "One",
               line1: "123 George St",
-              suburb: "Sydney",
-              state: "NSW",
+              suburb: "Manly",
+              city: "Sydney",
               postcode: "2000",
-              shipping_method: "standard",
+              whatsapp: "+61412345678",
             },
             lines: [
               {
@@ -212,16 +208,11 @@ describe.skipIf(!url)(
           {
             input: {
               customer_name: "Buyer Two",
-              email: "buyer2@example.com",
-              whatsapp: "+61412345678",
-              country: "AU",
-              first_name: "Buyer",
-              last_name: "Two",
               line1: "123 George St",
-              suburb: "Sydney",
-              state: "NSW",
+              suburb: "Manly",
+              city: "Sydney",
               postcode: "2000",
-              shipping_method: "standard",
+              whatsapp: "+61412345678",
             },
             lines: [
               {
@@ -282,16 +273,11 @@ describe.skipIf(!url)(
           {
             input: {
               customer_name: "Buyer Three",
-              email: "buyer3@example.com",
-              whatsapp: "+61412345678",
-              country: "AU",
-              first_name: "Buyer",
-              last_name: "Three",
               line1: "123 George St",
-              suburb: "Sydney",
-              state: "NSW",
+              suburb: "Manly",
+              city: "Sydney",
               postcode: "2000",
-              shipping_method: "standard",
+              whatsapp: "+61412345678",
             },
             lines: [
               {
@@ -364,16 +350,11 @@ describe.skipIf(!url)(
           {
             input: {
               customer_name: "Buyer Four",
-              email: "buyer4@example.com",
-              whatsapp: "+61412345678",
-              country: "AU",
-              first_name: "Buyer",
-              last_name: "Four",
               line1: "123 George St",
-              suburb: "Sydney",
-              state: "NSW",
+              suburb: "Manly",
+              city: "Sydney",
               postcode: "2000",
-              shipping_method: "standard",
+              whatsapp: "+61412345678",
             },
             lines: [
               {
@@ -423,16 +404,11 @@ describe.skipIf(!url)(
           {
             input: {
               customer_name: "Buyer Five",
-              email: "buyer5@example.com",
-              whatsapp: "+61412345678",
-              country: "AU",
-              first_name: "Buyer",
-              last_name: "Five",
               line1: "123 George St",
-              suburb: "Sydney",
-              state: "NSW",
+              suburb: "Manly",
+              city: "Sydney",
               postcode: "2000",
-              shipping_method: "standard",
+              whatsapp: "+61412345678",
             },
             lines: [
               {
@@ -467,16 +443,11 @@ describe.skipIf(!url)(
           {
             input: {
               customer_name: "Buyer Five",
-              email: "buyer5@example.com",
-              whatsapp: "+61412345678",
-              country: "AU",
-              first_name: "Buyer",
-              last_name: "Five",
               line1: "123 George St",
-              suburb: "Sydney",
-              state: "NSW",
+              suburb: "Manly",
+              city: "Sydney",
               postcode: "2000",
-              shipping_method: "standard",
+              whatsapp: "+61412345678",
             },
             lines: [
               {
@@ -516,16 +487,11 @@ describe.skipIf(!url)(
           {
             input: {
               customer_name: "Buyer Six",
-              email: "buyer6@example.com",
-              whatsapp: "+61412345678",
-              country: "AU",
-              first_name: "Buyer",
-              last_name: "Six",
               line1: "123 George St",
-              suburb: "Sydney",
-              state: "NSW",
+              suburb: "Manly",
+              city: "Sydney",
               postcode: "2000",
-              shipping_method: "standard",
+              whatsapp: "+61412345678",
             },
             lines: [
               {
@@ -548,6 +514,63 @@ describe.skipIf(!url)(
           .from(schema.orders)
           .where(eq(schema.orders.id, order.orderId));
         expect(savedOrder.shipping_total_cents).toBe(0);
+      }));
+
+    // 7) Checkout simplificado: email null, phone normalizado, dirección AU sin state ni last_name
+    it("checkout simplificado guarda email null, phone normalizado y dirección AU sin state ni last_name", () =>
+      inTx(async (tx) => {
+        const db = createTestDb(tx);
+        const zone = await getShippingZone(tx);
+        const { variantId, priceCents } = await createVariantWithStock(tx, 5, 4500);
+        const normalizedPhone = normalizeMobile("0412 345 678")!;
+
+        const order = await placeCheckoutOrder(
+          {
+            input: {
+              customer_name: "Simplified Buyer",
+              line1: "42 Pitt St",
+              suburb: "Manly",
+              city: "Sydney",
+              postcode: "2095",
+              whatsapp: normalizedPhone,
+            },
+            lines: [
+              {
+                variantId,
+                quantity: 1,
+                unitPriceCents: priceCents,
+                productTitle: "Test Product",
+                variantTitle: "Standard",
+                sku: "TEST-SKU-7",
+              },
+            ],
+            shippingZone: zone,
+          },
+          db,
+        );
+
+        const [savedOrder] = await db
+          .select()
+          .from(schema.orders)
+          .where(eq(schema.orders.id, order.orderId));
+        expect(savedOrder.email).toBeNull();
+        expect(savedOrder.customer_name).toBe("Simplified Buyer");
+        expect(savedOrder.phone).toBe("+61412345678");
+        expect(savedOrder.shipping_method).toBe("standard");
+
+        const [savedAddress] = await db
+          .select()
+          .from(schema.orderAddresses)
+          .where(eq(schema.orderAddresses.order_id, order.orderId));
+        expect(savedAddress.first_name).toBe("Simplified Buyer");
+        expect(savedAddress.last_name).toBeNull();
+        expect(savedAddress.line1).toBe("42 Pitt St");
+        expect(savedAddress.suburb).toBe("Manly");
+        expect(savedAddress.city).toBe("Sydney");
+        expect(savedAddress.postcode).toBe("2095");
+        expect(savedAddress.country).toBe("AU");
+        expect(savedAddress.state).toBeNull();
+        expect(savedAddress.phone).toBe("+61412345678");
       }));
   },
 );

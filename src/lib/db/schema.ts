@@ -441,7 +441,7 @@ export const orders = pgTable(
     customer_id: uuid("customer_id").references(() => customers.id, {
       onDelete: "set null",
     }),
-    email: text("email").notNull(),
+    email: text("email"),
     customer_name: text("customer_name"),
     phone: text("phone"),
     currency: char("currency", { length: 3 }).notNull().default("AUD"),
@@ -512,7 +512,7 @@ export const orderAddresses = pgTable(
       .references(() => orders.id, { onDelete: "cascade" }),
     kind: text("kind").notNull(),
     first_name: text("first_name").notNull(),
-    last_name: text("last_name").notNull(),
+    last_name: text("last_name"),
     company: text("company"),
     line1: text("line1").notNull(),
     line2: text("line2"),
@@ -527,7 +527,7 @@ export const orderAddresses = pgTable(
     uniqueIndex("order_addresses_order_kind_key").on(t.order_id, t.kind),
     check(
       "order_addresses_au_address_check",
-      sql`${t.country} <> 'AU' or (${t.state} is not null and ${t.postcode} is not null and ${t.state} in ('NSW','VIC','QLD','WA','SA','TAS','ACT','NT') and ${t.postcode} ~ '^\\d{4}$')`,
+      sql`${t.country} <> 'AU' or (${t.postcode} is not null and ${t.postcode} ~ '^\\d{4}$' and (${t.state} is null or ${t.state} in ('NSW','VIC','QLD','WA','SA','TAS','ACT','NT')))`,
     ),
     check(
       "order_addresses_suburb_or_city_check",
