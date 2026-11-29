@@ -59,8 +59,29 @@ export default async function RootLayout({
       <body className="flex min-h-screen flex-col bg-white text-ink font-sans text-[14px] antialiased">
         {/* Barra de anuncio arriba y Header blanco (solo tienda) */}
         <StoreChrome>
-          <div className="bg-brand px-4 py-2 text-center text-xs tracking-wide text-white">
-            {format(t.announcement, { count: FREE_SHIPPING_MIN_ITEMS })}
+          <div className="flex items-center justify-center gap-2 bg-accent px-4 py-2.5 text-center text-sm tracking-wide text-white sm:text-base">
+            <svg
+              className="h-[18px] w-[18px] shrink-0"
+              fill="none"
+              viewBox="0 0 24 24"
+              strokeWidth={1.75}
+              stroke="currentColor"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M14 18V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v11a1 1 0 0 0 1 1h2" />
+              <path d="M15 18H9" />
+              <path d="M19 18h2a1 1 0 0 0 1-1v-3.65a1 1 0 0 0-.22-.624l-3.48-4.35A1 1 0 0 0 17.52 8H14" />
+              <circle cx="17" cy="18" r="2" />
+              <circle cx="7" cy="18" r="2" />
+            </svg>
+            <span>
+              <strong className="font-semibold tracking-wider">
+                {t.announcementStrong}
+              </strong>{" "}
+              {format(t.announcementRest, { count: FREE_SHIPPING_MIN_ITEMS })}
+            </span>
           </div>
           <SiteHeader locale={locale} t={t} cartCount={cartCount} />
         </StoreChrome>

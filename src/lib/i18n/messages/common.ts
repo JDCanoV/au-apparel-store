@@ -1,5 +1,6 @@
 const en = {
-  announcement: "Free shipping on orders of {count} or more items",
+  announcementStrong: "FREE SHIPPING",
+  announcementRest: "on orders of {count} or more items",
   nav: {
     shop: "Shop",
     newIn: "New in",
@@ -37,7 +38,8 @@ const en = {
 };
 
 const es: typeof en = {
-  announcement: "Envío gratis por la compra de {count} o más prendas",
+  announcementStrong: "ENVÍO GRATIS",
+  announcementRest: "por la compra de {count} o más prendas",
   nav: {
     shop: "Tienda",
     newIn: "Novedades",
