@@ -49,34 +49,28 @@ describe("envSchema", () => {
 
   it("usa valores por defecto cuando las variables numéricas vienen vacías o con espacios", () => {
     const parsedEmpty = envSchema.parse({
-      NEXT_PUBLIC_FREE_SHIPPING_THRESHOLD_CENTS: "",
       NEXT_PUBLIC_STANDARD_SHIPPING_CENTS: "",
       NEXT_PUBLIC_EXPRESS_SHIPPING_CENTS: "",
     });
 
-    expect(parsedEmpty.NEXT_PUBLIC_FREE_SHIPPING_THRESHOLD_CENTS).toBe(15000);
     expect(parsedEmpty.NEXT_PUBLIC_STANDARD_SHIPPING_CENTS).toBe(995);
     expect(parsedEmpty.NEXT_PUBLIC_EXPRESS_SHIPPING_CENTS).toBe(1495);
 
     const parsedSpaces = envSchema.parse({
-      NEXT_PUBLIC_FREE_SHIPPING_THRESHOLD_CENTS: "   ",
       NEXT_PUBLIC_STANDARD_SHIPPING_CENTS: "  ",
       NEXT_PUBLIC_EXPRESS_SHIPPING_CENTS: "    ",
     });
 
-    expect(parsedSpaces.NEXT_PUBLIC_FREE_SHIPPING_THRESHOLD_CENTS).toBe(15000);
     expect(parsedSpaces.NEXT_PUBLIC_STANDARD_SHIPPING_CENTS).toBe(995);
     expect(parsedSpaces.NEXT_PUBLIC_EXPRESS_SHIPPING_CENTS).toBe(1495);
   });
 
   it("conserva valores numéricos explícitos", () => {
     const parsed = envSchema.parse({
-      NEXT_PUBLIC_FREE_SHIPPING_THRESHOLD_CENTS: "20000",
       NEXT_PUBLIC_STANDARD_SHIPPING_CENTS: "1200",
       NEXT_PUBLIC_EXPRESS_SHIPPING_CENTS: "2500",
     });
 
-    expect(parsed.NEXT_PUBLIC_FREE_SHIPPING_THRESHOLD_CENTS).toBe(20000);
     expect(parsed.NEXT_PUBLIC_STANDARD_SHIPPING_CENTS).toBe(1200);
     expect(parsed.NEXT_PUBLIC_EXPRESS_SHIPPING_CENTS).toBe(2500);
   });
@@ -108,7 +102,6 @@ describe("envSchema", () => {
       NEXT_PUBLIC_SUPABASE_ANON_KEY: "",
       SUPABASE_SERVICE_ROLE_KEY: "",
       NEXT_PUBLIC_SITE_URL: "http://localhost:3000",
-      NEXT_PUBLIC_FREE_SHIPPING_THRESHOLD_CENTS: "15000",
       NEXT_PUBLIC_STANDARD_SHIPPING_CENTS: "995",
       NEXT_PUBLIC_EXPRESS_SHIPPING_CENTS: "1495",
     });
@@ -116,6 +109,6 @@ describe("envSchema", () => {
     expect(parsed.DATABASE_URL).toBeUndefined();
     expect(parsed.STRIPE_SECRET_KEY).toBeUndefined();
     expect(parsed.NEXT_PUBLIC_SITE_URL).toBe("http://localhost:3000");
-    expect(parsed.NEXT_PUBLIC_FREE_SHIPPING_THRESHOLD_CENTS).toBe(15000);
+    expect(parsed.NEXT_PUBLIC_STANDARD_SHIPPING_CENTS).toBe(995);
   });
 });

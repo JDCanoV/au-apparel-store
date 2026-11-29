@@ -77,9 +77,6 @@ export default async function AdminShippingZonesPage() {
                     {t.list.table.express}
                   </th>
                   <th scope="col" className="px-4 py-3">
-                    {t.list.table.freeFrom}
-                  </th>
-                  <th scope="col" className="px-4 py-3">
                     {t.list.table.active}
                   </th>
                   <th scope="col" className="px-4 py-3 text-right">
@@ -90,7 +87,7 @@ export default async function AdminShippingZonesPage() {
               <tbody className="divide-y divide-line">
                 {zones.length === 0 ? (
                   <tr>
-                    <td colSpan={8} className="px-4 py-8 text-center text-muted">
+                    <td colSpan={7} className="px-4 py-8 text-center text-muted">
                       {t.list.table.empty}
                     </td>
                   </tr>
@@ -127,12 +124,6 @@ export default async function AdminShippingZonesPage() {
                       <td className="px-4 py-3 text-muted">
                         {zone.express_cents !== null && zone.express_cents !== undefined
                           ? formatAud(zone.express_cents)
-                          : "—"}
-                      </td>
-                      <td className="px-4 py-3 text-muted">
-                        {zone.free_threshold_cents !== null &&
-                        zone.free_threshold_cents !== undefined
-                          ? formatAud(zone.free_threshold_cents)
                           : "—"}
                       </td>
                       <td className="px-4 py-3">

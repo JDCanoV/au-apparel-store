@@ -3,7 +3,6 @@ import type { ShippingConfig } from "@/lib/money";
 export interface ZonePricing {
   standard_cents: number;
   express_cents?: number | null;
-  free_threshold_cents?: number | null;
 }
 
 export interface ShippingConfigResult {
@@ -13,23 +12,16 @@ export interface ShippingConfigResult {
 
 /**
  * Construye el ShippingConfig para calcOrderTotals a partir de una zona de envio.
- * - free_threshold_cents null -> sin envio gratis (freeThresholdCents = Number.MAX_SAFE_INTEGER).
  * - express_cents null -> express no disponible (expressAvailable = false, expressCents = standard_cents).
  */
 export function shippingConfigFromZone(zone: ZonePricing): ShippingConfigResult {
   const expressAvailable = zone.express_cents !== null && zone.express_cents !== undefined;
-  const freeThresholdCents =
-    zone.free_threshold_cents !== null && zone.free_threshold_cents !== undefined
-      ? zone.free_threshold_cents
-      : Number.MAX_SAFE_INTEGER;
-
   const expressCents = expressAvailable ? (zone.express_cents as number) : zone.standard_cents;
 
   return {
     config: {
       standardCents: zone.standard_cents,
       expressCents,
-      freeThresholdCents,
     },
     expressAvailable,
   };
@@ -43,7 +35,6 @@ export interface ZoneMatcher {
   is_active: boolean;
   standard_cents: number;
   express_cents?: number | null;
-  free_threshold_cents?: number | null;
 }
 
 /**

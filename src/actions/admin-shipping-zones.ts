@@ -35,7 +35,6 @@ function getBaseZoneSchema(t: AdminShippingMessages) {
       .trim()
       .min(1, t.actions.standardRequired),
     express_price: z.string().trim().optional().default(""),
-    free_threshold_price: z.string().trim().optional().default(""),
     position: z.coerce.number().int(t.actions.positionInteger).default(0),
     is_active: z.boolean().default(true),
   });
@@ -64,7 +63,6 @@ function extractFormData(formData: FormData) {
     is_rest_of_world: isRestOfWorld,
     standard_price: String(formData.get("standard_price") ?? ""),
     express_price: String(formData.get("express_price") ?? ""),
-    free_threshold_price: String(formData.get("free_threshold_price") ?? ""),
     position: formData.get("position") ?? "0",
     is_active: isActive,
   };
@@ -117,7 +115,6 @@ function validateZoneInput(
     is_rest_of_world: boolean;
     standard_cents: number;
     express_cents: number | null;
-    free_threshold_cents: number | null;
     is_active: boolean;
     position: number;
   };
@@ -180,17 +177,6 @@ function validateZoneInput(
     }
   }
 
-  let freeThresholdCents: number | null = null;
-  if (parsed.data.free_threshold_price !== "") {
-    try {
-      freeThresholdCents = parseAudToCents(parsed.data.free_threshold_price);
-    } catch (err: unknown) {
-      fieldErrors.free_threshold_price = [
-        translateMoneyError(err, t.actions.freeThresholdInvalid, t),
-      ];
-    }
-  }
-
   if (Object.keys(fieldErrors).length > 0) {
     return {
       errors: {
@@ -207,7 +193,6 @@ function validateZoneInput(
       is_rest_of_world: parsed.data.is_rest_of_world,
       standard_cents: standardCents,
       express_cents: expressCents,
-      free_threshold_cents: freeThresholdCents,
       is_active: parsed.data.is_active,
       position: parsed.data.position,
     },
@@ -244,7 +229,6 @@ export async function createZoneAction(
       is_rest_of_world: data.is_rest_of_world,
       standard_cents: data.standard_cents,
       express_cents: data.express_cents,
-      free_threshold_cents: data.free_threshold_cents,
       is_active: data.is_active,
       position: data.position,
     });
@@ -311,7 +295,6 @@ export async function updateZoneAction(
         is_rest_of_world: data.is_rest_of_world,
         standard_cents: data.standard_cents,
         express_cents: data.express_cents,
-        free_threshold_cents: data.free_threshold_cents,
         is_active: data.is_active,
         position: data.position,
         updated_at: new Date(),

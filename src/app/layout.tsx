@@ -10,8 +10,10 @@ import {
 } from "@/components/layout/StoreChrome";
 import { WhatsAppButton } from "@/components/layout/WhatsAppButton";
 import { getCartItemCount } from "@/lib/cart";
+import { format } from "@/lib/i18n/format";
 import { commonMessages } from "@/lib/i18n/messages/common";
 import { getLocale } from "@/lib/i18n/server";
+import { FREE_SHIPPING_MIN_ITEMS } from "@/lib/money";
 
 const poppins = Poppins({
   subsets: ["latin"],
@@ -58,7 +60,7 @@ export default async function RootLayout({
         {/* Barra de anuncio arriba y Header blanco (solo tienda) */}
         <StoreChrome>
           <div className="bg-brand px-4 py-2 text-center text-xs tracking-wide text-white">
-            {t.announcement}
+            {format(t.announcement, { count: FREE_SHIPPING_MIN_ITEMS })}
           </div>
           <SiteHeader locale={locale} t={t} cartCount={cartCount} />
         </StoreChrome>

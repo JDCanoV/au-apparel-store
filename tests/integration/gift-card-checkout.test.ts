@@ -75,10 +75,9 @@ describe.skipIf(!url)(
           id: string;
           standard_cents: number;
           express_cents: number | null;
-          free_threshold_cents: number | null;
         }>
       >`
-        select id, standard_cents, express_cents, free_threshold_cents
+        select id, standard_cents, express_cents
           from shipping_zones
          where is_active = true
          order by position asc
@@ -504,6 +503,51 @@ describe.skipIf(!url)(
         expect(cardAfterSecond!.balance_cents).toBe(5000);
         expect(cardAfterSecond!.reserved_cents).toBe(5000);
         expect(giftCardAvailableCents(cardAfterSecond!)).toBe(0);
+      }));
+
+    // 6) 3 unidades -> envío standard gratis sin importar el monto
+    it("3 unidades -> envío standard gratis sin importar el monto", () =>
+      inTx(async (tx) => {
+        const db = createTestDb(tx);
+        const zone = await getShippingZone(tx);
+        const { variantId, priceCents } = await createVariantWithStock(tx, 10, 1000);
+
+        const order = await placeCheckoutOrder(
+          {
+            input: {
+              customer_name: "Buyer Six",
+              email: "buyer6@example.com",
+              whatsapp: "+61412345678",
+              country: "AU",
+              first_name: "Buyer",
+              last_name: "Six",
+              line1: "123 George St",
+              suburb: "Sydney",
+              state: "NSW",
+              postcode: "2000",
+              shipping_method: "standard",
+            },
+            lines: [
+              {
+                variantId,
+                quantity: 3,
+                unitPriceCents: priceCents,
+                productTitle: "Test Product",
+                variantTitle: "Standard",
+                sku: "TEST-SKU-6",
+              },
+            ],
+            shippingZone: zone,
+          },
+          db,
+        );
+
+        expect(order.grandTotalCents).toBe(3000);
+        const [savedOrder] = await db
+          .select({ shipping_total_cents: schema.orders.shipping_total_cents })
+          .from(schema.orders)
+          .where(eq(schema.orders.id, order.orderId));
+        expect(savedOrder.shipping_total_cents).toBe(0);
       }));
   },
 );

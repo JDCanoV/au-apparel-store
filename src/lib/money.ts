@@ -22,8 +22,9 @@ export interface CartLine {
   quantity: number;
 }
 
+export const FREE_SHIPPING_MIN_ITEMS = 3;
+
 export interface ShippingConfig {
-  freeThresholdCents: number;
   standardCents: number;
   expressCents: number;
 }
@@ -31,12 +32,16 @@ export interface ShippingConfig {
 export type ShippingMethod = "standard" | "express";
 
 export function shippingCentsFor(
-  subtotalCents: number,
+  itemCount: number,
   method: ShippingMethod,
   config: ShippingConfig,
 ): number {
   if (method === "express") return config.expressCents;
-  return subtotalCents >= config.freeThresholdCents ? 0 : config.standardCents;
+  return itemCount >= FREE_SHIPPING_MIN_ITEMS ? 0 : config.standardCents;
+}
+
+export function itemsUntilFreeShipping(itemCount: number): number {
+  return Math.max(0, FREE_SHIPPING_MIN_ITEMS - itemCount);
 }
 
 export interface OrderTotals {
@@ -61,8 +66,9 @@ export function calcOrderTotals(
     (sum, line) => sum + line.unitPriceCents * line.quantity,
     0,
   );
+  const itemCount = lines.reduce((sum, line) => sum + line.quantity, 0);
   const safeDiscount = Math.min(Math.max(discountCents, 0), subtotalCents);
-  const shippingCents = shippingCentsFor(subtotalCents, method, config);
+  const shippingCents = shippingCentsFor(itemCount, method, config);
   const grandTotalCents = subtotalCents - safeDiscount + shippingCents;
 
   return {
