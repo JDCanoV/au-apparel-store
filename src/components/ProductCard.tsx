@@ -84,7 +84,7 @@ export async function ProductCard({ product, rates, t }: ProductCardProps) {
             {product.title}
           </h2>
           <div className="flex items-center justify-center gap-1.5 text-xs text-muted">
-            <span className={onSale ? "text-[13px] font-semibold text-ink" : undefined}>
+            <span className="text-[13px] font-semibold text-ink">
               {priceLabel}
             </span>
             {onSale && (
