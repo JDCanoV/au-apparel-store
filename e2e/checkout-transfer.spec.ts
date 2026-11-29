@@ -9,6 +9,8 @@ import { homeMessages } from "../src/lib/i18n/messages/home";
 import { orderMessages } from "../src/lib/i18n/messages/order";
 import { productMessages } from "../src/lib/i18n/messages/product";
 import { format } from "../src/lib/i18n/format";
+import { freeShippingNudge } from "../src/lib/money";
+import { resolveShippingZone, type ZoneMatcher } from "../src/lib/shipping";
 import {
   archiveProducts,
   createColoredProductForE2E,
@@ -406,4 +408,29 @@ test("pickup order: name and mobile only, shows pickup address, admin confirms p
     stock_on_hand: before.stock_on_hand - 1,
     stock_reserved: before.stock_reserved,
   });
+});
+
+test("product page free-shipping nudge adapts from 0 to 1 item in cart", async ({ page }) => {
+  const variant = await pickVariantWithStock();
+  const activeZones = await sql<ZoneMatcher[]>`
+    select id, name, countries, is_rest_of_world, is_active, standard_cents, express_cents
+      from shipping_zones
+     where is_active = true`;
+  const savingCents = resolveShippingZone(activeZones, "AU")?.standard_cents ?? 0;
+
+  const emptyNudge = freeShippingNudge(0, savingCents);
+  const oneItemNudge = freeShippingNudge(1, savingCents);
+
+  await page.goto(`/shop/${variant.product_slug}`);
+  await expect(
+    page.getByText(format(productMessages.en.shippingNudge[emptyNudge.key], emptyNudge.params)),
+  ).toBeVisible();
+
+  await selectProductVariant(page, variant);
+  await page.getByRole("button", { name: productMessages.en.purchase.addToCart }).click();
+  await expect(page.getByText(productMessages.en.purchase.added)).toBeVisible();
+
+  await expect(
+    page.getByText(format(productMessages.en.shippingNudge[oneItemNudge.key], oneItemNudge.params)),
+  ).toBeVisible();
 });

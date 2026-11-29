@@ -3,10 +3,13 @@ import { describe, expect, it } from "vitest";
 import {
   calcOrderTotals,
   formatAud,
+  freeShippingNudge,
   gstFromInclusiveCents,
   itemsUntilFreeShipping,
   shippingCentsFor,
 } from "../src/lib/money";
+import { format } from "../src/lib/i18n/format";
+import { productMessages } from "../src/lib/i18n/messages/product";
 
 const config = { standardCents: 995, expressCents: 1495 };
 
@@ -155,5 +158,101 @@ describe("calcOrderTotals", () => {
 describe("formatAud", () => {
   it("formatea en dólares australianos", () => {
     expect(formatAud(13995)).toContain("139.95");
+  });
+});
+
+describe("freeShippingNudge", () => {
+  it("elige clave y parámetros con ahorro (995) para conteos 0, 1, 2, 3, 5", () => {
+    const saving = formatAud(995);
+
+    const n0 = freeShippingNudge(0, 995);
+    expect(n0).toEqual({
+      key: "emptyWithSaving",
+      params: { min: 3, saving },
+      savingText: saving,
+    });
+    expect(format(productMessages.en.shippingNudge[n0.key], n0.params)).toBe(
+      `Get 3 items and shipping is FREE (save ${saving})`,
+    );
+    expect(format(productMessages.es.shippingNudge[n0.key], n0.params)).toBe(
+      `Lleva 3 prendas y tu envío es GRATIS (ahorras ${saving})`,
+    );
+
+    const n1 = freeShippingNudge(1, 995);
+    expect(n1).toEqual({
+      key: "progressWithSaving",
+      params: { count: 1, remaining: 2, saving },
+      savingText: saving,
+    });
+    expect(format(productMessages.en.shippingNudge[n1.key], n1.params)).toBe(
+      `You have 1 in your cart. Add 2 more and shipping is FREE (save ${saving})`,
+    );
+    expect(format(productMessages.es.shippingNudge[n1.key], n1.params)).toBe(
+      `Ya tienes 1 en tu carrito. Lleva 2 más y tu envío es GRATIS (ahorras ${saving})`,
+    );
+
+    const n2 = freeShippingNudge(2, 995);
+    expect(n2).toEqual({
+      key: "progressWithSaving",
+      params: { count: 2, remaining: 1, saving },
+      savingText: saving,
+    });
+
+    for (const count of [3, 5]) {
+      const unlocked = freeShippingNudge(count, 995);
+      expect(unlocked).toEqual({
+        key: "unlocked",
+        params: {},
+        savingText: null,
+      });
+      expect(
+        format(productMessages.en.shippingNudge[unlocked.key], unlocked.params),
+      ).toBe("Your shipping is already FREE! 🎉");
+      expect(
+        format(productMessages.es.shippingNudge[unlocked.key], unlocked.params),
+      ).toBe("¡Tu envío ya es GRATIS! 🎉");
+    }
+  });
+
+  it("omite el ahorro cuando savingCents es 0 para conteos 0, 1, 2, 3, 5", () => {
+    const n0 = freeShippingNudge(0, 0);
+    expect(n0).toEqual({
+      key: "empty",
+      params: { min: 3 },
+      savingText: null,
+    });
+    expect(format(productMessages.en.shippingNudge[n0.key], n0.params)).toBe(
+      "Get 3 items and shipping is FREE",
+    );
+    expect(format(productMessages.es.shippingNudge[n0.key], n0.params)).toBe(
+      "Lleva 3 prendas y tu envío es GRATIS",
+    );
+
+    const n1 = freeShippingNudge(1, 0);
+    expect(n1).toEqual({
+      key: "progress",
+      params: { count: 1, remaining: 2 },
+      savingText: null,
+    });
+    expect(format(productMessages.en.shippingNudge[n1.key], n1.params)).toBe(
+      "You have 1 in your cart. Add 2 more and shipping is FREE",
+    );
+    expect(format(productMessages.es.shippingNudge[n1.key], n1.params)).toBe(
+      "Ya tienes 1 en tu carrito. Lleva 2 más y tu envío es GRATIS",
+    );
+
+    expect(freeShippingNudge(2, 0)).toEqual({
+      key: "progress",
+      params: { count: 2, remaining: 1 },
+      savingText: null,
+    });
+
+    for (const count of [3, 5]) {
+      expect(freeShippingNudge(count, 0)).toEqual({
+        key: "unlocked",
+        params: {},
+        savingText: null,
+      });
+    }
   });
 });
