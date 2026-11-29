@@ -6,16 +6,45 @@ import { z } from "zod";
 
 import { BackLink } from "@/components/product/BackLink";
 import { ProductColorView } from "@/components/product/ProductColorView";
+import { getCartItemCount } from "@/lib/cart";
 import { getDb } from "@/lib/db";
-import { inventory, productImages, products, variants } from "@/lib/db/schema";
+import {
+  inventory,
+  productImages,
+  products,
+  shippingZones,
+  variants,
+} from "@/lib/db/schema";
 import { isDbConfigured } from "@/lib/env";
 import { getFxRates } from "@/lib/fx";
 import { format } from "@/lib/i18n/format";
 import { productMessages } from "@/lib/i18n/messages/product";
 import { getLocale } from "@/lib/i18n/server";
+import { freeShippingNudge } from "@/lib/money";
 import { getProductColorData } from "@/lib/product-colors";
+import { resolveShippingZone } from "@/lib/shipping";
 import { getStoreSettings } from "@/lib/store-settings";
 import { buildWhatsAppLink } from "@/lib/whatsapp";
+
+function renderShippingNudgeText(text: string, savingText: string | null) {
+  const highlights = savingText
+    ? ["FREE", "GRATIS", savingText]
+    : ["FREE", "GRATIS"];
+  const pattern = new RegExp(
+    `(${highlights.map((token) => token.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|")})`,
+    "g",
+  );
+
+  return text.split(pattern).map((part, index) =>
+    highlights.includes(part) ? (
+      <span key={index} className="font-semibold text-accent">
+        {part}
+      </span>
+    ) : (
+      part
+    ),
+  );
+}
 
 export const revalidate = 30;
 
@@ -112,18 +141,31 @@ export default async function ProductDetailPage({
     .where(eq(productImages.product_id, product.id))
     .orderBy(productImages.position, productImages.created_at);
 
-  // 4. Fetch color domain data in ONE query
-  const colorData = await getProductColorData(db, product.id);
+  // 4-8. Color data, settings, FX rates, locale, cart count & active shipping zones
+  const [colorData, storeSettings, rates, locale, cartCount, activeZones] =
+    await Promise.all([
+      getProductColorData(db, product.id),
+      getStoreSettings(),
+      getFxRates(),
+      getLocale(),
+      getCartItemCount(),
+      db
+        .select({
+          id: shippingZones.id,
+          name: shippingZones.name,
+          countries: shippingZones.countries,
+          is_rest_of_world: shippingZones.is_rest_of_world,
+          standard_cents: shippingZones.standard_cents,
+          is_active: shippingZones.is_active,
+        })
+        .from(shippingZones)
+        .where(eq(shippingZones.is_active, true)),
+    ]);
 
-  // 5. Store settings for whatsapp_number
-  const storeSettings = await getStoreSettings();
-
-  // 6. Rates
-  const rates = await getFxRates();
-
-  // 7. Locale & i18n
-  const locale = await getLocale();
   const t = productMessages[locale];
+  const auZone = resolveShippingZone(activeZones, "AU");
+  const nudge = freeShippingNudge(cartCount, auZone?.standard_cents ?? 0);
+  const nudgeText = format(t.shippingNudge[nudge.key], nudge.params);
 
   let whatsAppLink: string | null = null;
   if (storeSettings?.whatsapp_number) {
@@ -168,6 +210,28 @@ export default async function ProductDetailPage({
           </div>
         }
       >
+        <div className="flex items-start gap-2.5 rounded-md border border-accent/30 bg-accent/10 px-4 py-3 text-sm leading-relaxed text-ink">
+          <svg
+            className="mt-0.5 h-[18px] w-[18px] shrink-0 text-accent"
+            fill="none"
+            viewBox="0 0 24 24"
+            strokeWidth={1.75}
+            stroke="currentColor"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            aria-hidden="true"
+          >
+            <path d="M14 18V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v11a1 1 0 0 0 1 1h2" />
+            <path d="M15 18H9" />
+            <path d="M19 18h2a1 1 0 0 0 1-1v-3.65a1 1 0 0 0-.22-.624l-3.48-4.35A1 1 0 0 0 17.52 8H14" />
+            <circle cx="17" cy="18" r="2" />
+            <circle cx="7" cy="18" r="2" />
+          </svg>
+          <p className="min-w-0">
+            {renderShippingNudgeText(nudgeText, nudge.savingText)}
+          </p>
+        </div>
+
         {whatsAppLink && (
           <a
             href={whatsAppLink}

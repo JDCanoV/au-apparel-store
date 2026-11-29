@@ -19,6 +19,15 @@ const en = {
     onlyLeft: "Only {count} left",
     errorAdding: "Could not add to cart. Please try again.",
   },
+  shippingNudge: {
+    emptyWithSaving: "Get {min} items and shipping is FREE (save {saving})",
+    empty: "Get {min} items and shipping is FREE",
+    progressWithSaving:
+      "You have {count} in your cart. Add {remaining} more and shipping is FREE (save {saving})",
+    progress:
+      "You have {count} in your cart. Add {remaining} more and shipping is FREE",
+    unlocked: "Your shipping is already FREE! 🎉",
+  },
   gallery: {
     thumbnailAria: "View image {index} of {total}",
     imageCounter: "{current} / {total}",
@@ -60,6 +69,15 @@ const es: typeof en = {
     outOfStock: "Sin stock",
     onlyLeft: "Quedan {count}",
     errorAdding: "No se pudo agregar al carrito. Por favor intenta de nuevo.",
+  },
+  shippingNudge: {
+    emptyWithSaving: "Lleva {min} prendas y tu envío es GRATIS (ahorras {saving})",
+    empty: "Lleva {min} prendas y tu envío es GRATIS",
+    progressWithSaving:
+      "Ya tienes {count} en tu carrito. Lleva {remaining} más y tu envío es GRATIS (ahorras {saving})",
+    progress:
+      "Ya tienes {count} en tu carrito. Lleva {remaining} más y tu envío es GRATIS",
+    unlocked: "¡Tu envío ya es GRATIS! 🎉",
   },
   gallery: {
     thumbnailAria: "Ver imagen {index} de {total}",
