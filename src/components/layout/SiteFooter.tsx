@@ -104,6 +104,11 @@ export async function SiteFooter({ t }: SiteFooterProps) {
                   {t.footer.termsLink}
                 </Link>
               </p>
+              <p>
+                <Link href="/privacy" className="text-muted hover:text-ink transition-colors">
+                  {t.footer.privacyLink}
+                </Link>
+              </p>
             </div>
           </div>
 
