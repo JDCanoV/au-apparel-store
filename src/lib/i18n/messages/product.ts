@@ -41,7 +41,7 @@ const en = {
     noDescription: "No description available.",
     shippingPaymentTitle: "Shipping & payment",
     shippingPaymentContent:
-      "Bank transfer in AUD, GST included. Orders are dispatched once payment is confirmed.",
+      "Bank transfer in AUD. Orders are dispatched once payment is confirmed.",
   },
   whatsapp: {
     askOnWhatsApp: "Ask on WhatsApp",
@@ -92,7 +92,7 @@ const es: typeof en = {
     noDescription: "Sin descripción disponible.",
     shippingPaymentTitle: "Envío y pago",
     shippingPaymentContent:
-      "Transferencia bancaria en AUD, GST incluido. Se envía al confirmar el pago.",
+      "Transferencia bancaria en AUD. Se envía al confirmar el pago.",
   },
   whatsapp: {
     askOnWhatsApp: "Consultar por WhatsApp",

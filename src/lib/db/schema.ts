@@ -46,6 +46,7 @@ export const storeSettings = pgTable(
     abn: text("abn"),
     acn: text("acn"),
     gst_rate: numeric("gst_rate", { precision: 5, scale: 4 }).notNull().default("0.1000"),
+    gst_registered: boolean("gst_registered").notNull().default(false),
     currency: char("currency", { length: 3 }).notNull().default("AUD"),
     free_shipping_threshold_cents: integer("free_shipping_threshold_cents"),
     standard_return_window_days: integer("standard_return_window_days").notNull().default(30),

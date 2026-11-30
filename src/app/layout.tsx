@@ -38,7 +38,7 @@ const cormorantGaramond = Cormorant_Garamond({
 
 export const metadata: Metadata = {
   title: { default: "AU Apparel", template: "%s | AU Apparel" },
-  description: "Tienda online de indumentaria (Australia, AUD, GST incluido).",
+  description: "Tienda online de indumentaria (Australia, AUD).",
 };
 
 export default async function RootLayout({

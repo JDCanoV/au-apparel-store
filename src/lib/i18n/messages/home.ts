@@ -2,7 +2,7 @@ const en = {
   meta: {
     title: "Timeless Essentials for Australian Living",
     description:
-      "Minimalist apparel thoughtfully designed for Australia. Prices in AUD with GST included. Direct bank transfer with zero surcharges.",
+      "Minimalist apparel thoughtfully designed for Australia. Prices in AUD. Direct bank transfer with zero surcharges.",
   },
   hero: {
     kicker: "Australian Essentials",
@@ -24,9 +24,9 @@ const en = {
       title: "Australia-wide shipping",
       description: "Reliable delivery across all states",
     },
-    gst: {
-      title: "GST included",
-      description: "Transparent pricing with no surprises at checkout",
+    pickup: {
+      title: "Delivery or pick up",
+      description: "Get it shipped or collect it for free",
     },
     whatsapp: {
       title: "WhatsApp support",
@@ -46,7 +46,7 @@ const es: typeof en = {
   meta: {
     title: "Esenciales atemporales para la vida en Australia",
     description:
-      "Indumentaria minimalista diseñada con conciencia para Australia. Precios en AUD con GST incluido. Pago por transferencia bancaria directa sin recargo.",
+      "Indumentaria minimalista diseñada con conciencia para Australia. Precios en AUD. Pago por transferencia bancaria directa sin recargo.",
   },
   hero: {
     kicker: "Esenciales para Australia",
@@ -68,9 +68,9 @@ const es: typeof en = {
       title: "Envíos a toda Australia",
       description: "Entregas seguras en todos los estados",
     },
-    gst: {
-      title: "Precios con GST incluido",
-      description: "Precios claros y sin sorpresas al pagar",
+    pickup: {
+      title: "Envío o recogida",
+      description: "Recíbelo en casa o recógelo gratis",
     },
     whatsapp: {
       title: "Atención por WhatsApp",

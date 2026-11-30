@@ -20,7 +20,7 @@ const en = {
     title: "Order summary",
     subtotal: "Subtotal",
     approximateReference: "Approximate reference. Charged in AUD.",
-    gstIncluded: "Prices in AUD, GST included",
+    gstIncluded: "Prices in AUD",
   },
   dbNotConfigured: "Configure DATABASE_URL to use the cart.",
   errors: {
@@ -52,7 +52,7 @@ const es: typeof en = {
     title: "Resumen del pedido",
     subtotal: "Subtotal",
     approximateReference: "Referencia aproximada. Se cobra en AUD.",
-    gstIncluded: "Precios en AUD, GST incluido",
+    gstIncluded: "Precios en AUD",
   },
   dbNotConfigured: "Configurá DATABASE_URL para usar el carrito.",
   errors: {

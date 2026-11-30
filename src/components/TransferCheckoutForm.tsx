@@ -36,6 +36,7 @@ export interface TransferCheckoutFormProps {
   subtotalCents: number;
   itemCount: number;
   pickupAddress?: string | null;
+  gstRegistered?: boolean;
   rates?: FxRates | null;
   t?: CheckoutMessages;
   locale?: Locale;
@@ -141,6 +142,7 @@ export function TransferCheckoutForm({
   subtotalCents,
   itemCount,
   pickupAddress = null,
+  gstRegistered = false,
   rates = null,
   t = checkoutMessages[DEFAULT_LOCALE],
 }: TransferCheckoutFormProps) {
@@ -292,11 +294,13 @@ export function TransferCheckoutForm({
             </>
           )}
 
-          <p className="text-right text-xs text-muted">
-            {format(t.summary.gstIncluded, {
-              gst: formatAud(totals.gstTotalCents),
-            })}
-          </p>
+          {gstRegistered && (
+            <p className="text-right text-xs text-muted">
+              {format(t.summary.gstIncluded, {
+                gst: formatAud(totals.gstTotalCents),
+              })}
+            </p>
+          )}
           <p className="text-right text-[11px] text-muted">
             {t.summary.approximateReference}
           </p>

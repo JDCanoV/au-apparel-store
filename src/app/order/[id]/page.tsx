@@ -369,11 +369,13 @@ export default async function OrderPage({
                 )}
               </>
             )}
-            <p className="text-right text-xs text-muted">
-              {format(t.totals.gstIncluded, {
-                gst: formatAud(order.gst_total_cents),
-              })}
-            </p>
+            {settings?.gst_registered && (
+              <p className="text-right text-xs text-muted">
+                {format(t.totals.gstIncluded, {
+                  gst: formatAud(order.gst_total_cents),
+                })}
+              </p>
+            )}
           </div>
 
           {order.shipping_method === "pickup" ? (

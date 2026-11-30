@@ -40,6 +40,7 @@ create table store_settings (
   abn                          text check (abn ~ '^\d{11}$'),  -- opcional desde 0012
   acn                          text check (acn ~ '^\d{9}$'),
   gst_rate                     numeric(5,4) not null default 0.1000,
+  gst_registered               boolean not null default false,  -- desde 0013
   currency                     char(3) not null default 'AUD',
   free_shipping_threshold_cents integer,
   standard_return_window_days  integer not null default 30,

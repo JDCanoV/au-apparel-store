@@ -148,7 +148,7 @@ export default async function HomePage() {
             </p>
           </div>
 
-          {/* Beneficio 3: Precios con GST incluido */}
+          {/* Beneficio 3: Envío o recogida */}
           <div className="flex flex-col items-center space-y-2 text-center">
             <div className="flex h-10 w-10 items-center justify-center text-brand">
               <svg
@@ -167,10 +167,10 @@ export default async function HomePage() {
               </svg>
             </div>
             <h3 className="text-xs font-medium uppercase tracking-[0.12em] text-ink sm:text-[13px]">
-              {t.benefits.gst.title}
+              {t.benefits.pickup.title}
             </h3>
             <p className="text-xs text-muted leading-relaxed">
-              {t.benefits.gst.description}
+              {t.benefits.pickup.description}
             </p>
           </div>
 
