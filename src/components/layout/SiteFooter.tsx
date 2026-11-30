@@ -99,6 +99,11 @@ export async function SiteFooter({ t }: SiteFooterProps) {
                   {t.footer.shippingLink}
                 </Link>
               </p>
+              <p>
+                <Link href="/terms" className="text-muted hover:text-ink transition-colors">
+                  {t.footer.termsLink}
+                </Link>
+              </p>
             </div>
           </div>
 

@@ -2,6 +2,7 @@ import { expect, test } from "@playwright/test";
 
 import { commonMessages } from "../src/lib/i18n/messages/common";
 import { legalMessages } from "../src/lib/i18n/messages/legal";
+import { termsMessages } from "../src/lib/i18n/messages/legal-terms";
 
 test("footer links open the returns and shipping pages with store data", async ({ page }) => {
   await page.goto("/");
@@ -16,4 +17,10 @@ test("footer links open the returns and shipping pages with store data", async (
   await expect(page.getByRole("heading", { level: 1, name: legalMessages.en.shipping.title })).toBeVisible();
   await expect(page.getByText(/Standard shipping: \$\d+\.\d{2}\./)).toBeVisible();
   await expect(page.getByText(/FREE shipping on orders of 3 or more items/)).toBeVisible();
+
+  await page.getByRole("link", { name: commonMessages.en.footer.termsLink }).click();
+  await expect(page.getByRole("heading", { level: 1, name: termsMessages.en.title })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "22. General" })).toBeVisible();
+  // GST sentence follows store_settings.gst_registered (false by default).
+  await expect(page.getByText(termsMessages.en.gstNotRegistered)).toBeVisible();
 });
