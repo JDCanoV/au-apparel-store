@@ -43,7 +43,7 @@ create table store_settings (
   gst_registered               boolean not null default false,  -- desde 0013
   currency                     char(3) not null default 'AUD',
   free_shipping_threshold_cents integer,
-  standard_return_window_days  integer not null default 30,
+  standard_return_window_days  integer not null default 14,  -- 14 desde 0014
   support_email                text not null,
   updated_at                   timestamptz not null default now()
 );
