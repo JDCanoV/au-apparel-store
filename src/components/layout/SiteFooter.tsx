@@ -89,8 +89,15 @@ export async function SiteFooter({ t }: SiteFooterProps) {
               ) : (
                 <p className="text-muted">{t.footer.whatsappContact}</p>
               )}
-              <p className="text-muted leading-relaxed">
-                {t.footer.returnsNotice}
+              <p>
+                <Link href="/returns" className="text-muted hover:text-ink transition-colors">
+                  {t.footer.returnsLink}
+                </Link>
+              </p>
+              <p>
+                <Link href="/shipping" className="text-muted hover:text-ink transition-colors">
+                  {t.footer.shippingLink}
+                </Link>
               </p>
             </div>
           </div>
@@ -115,7 +122,11 @@ export async function SiteFooter({ t }: SiteFooterProps) {
 
         {/* Bottom bar with copyright and admin link */}
         <div className="mt-8 flex flex-col items-center justify-between gap-3 border-t border-line pt-6 sm:flex-row text-xs text-muted">
-          <span>{format(t.footer.copyright, { year: currentYear })}</span>
+          <span>
+            {format(t.footer.copyright, { year: currentYear })}
+            {settings?.legal_name && ` · ${settings.legal_name}`}
+            {settings?.abn && ` · ${format(t.footer.abn, { abn: settings.abn })}`}
+          </span>
           <Link
             href="/admin"
             className="text-[11px] text-muted hover:text-ink transition-colors"

@@ -49,7 +49,7 @@ export const storeSettings = pgTable(
     gst_registered: boolean("gst_registered").notNull().default(false),
     currency: char("currency", { length: 3 }).notNull().default("AUD"),
     free_shipping_threshold_cents: integer("free_shipping_threshold_cents"),
-    standard_return_window_days: integer("standard_return_window_days").notNull().default(30),
+    standard_return_window_days: integer("standard_return_window_days").notNull().default(14),
     support_email: text("support_email").notNull(),
     bank_account_name: text("bank_account_name"),
     bank_bsb: text("bank_bsb"),
