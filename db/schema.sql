@@ -37,7 +37,7 @@ end $$;
 create table store_settings (
   id                           boolean primary key default true check (id),
   legal_name                   text not null,
-  abn                          text not null check (abn ~ '^\d{11}$'),
+  abn                          text check (abn ~ '^\d{11}$'),  -- opcional desde 0012
   acn                          text check (acn ~ '^\d{9}$'),
   gst_rate                     numeric(5,4) not null default 0.1000,
   currency                     char(3) not null default 'AUD',

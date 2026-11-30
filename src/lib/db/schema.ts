@@ -43,7 +43,7 @@ export const storeSettings = pgTable(
   {
     id: boolean("id").primaryKey().default(true),
     legal_name: text("legal_name").notNull(),
-    abn: text("abn").notNull(),
+    abn: text("abn"),
     acn: text("acn"),
     gst_rate: numeric("gst_rate", { precision: 5, scale: 4 }).notNull().default("0.1000"),
     currency: char("currency", { length: 3 }).notNull().default("AUD"),
