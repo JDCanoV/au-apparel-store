@@ -18,6 +18,7 @@ import { format } from "@/lib/i18n/format";
 import { adminOrdersMessages, type AdminOrdersMessages } from "@/lib/i18n/messages/admin-orders";
 import { getLocale } from "@/lib/i18n/server";
 import { formatAud } from "@/lib/money";
+import { getStoreSettings } from "@/lib/store-settings";
 import { buildWhatsAppLink } from "@/lib/whatsapp";
 
 export const dynamic = "force-dynamic";
@@ -99,6 +100,7 @@ export default async function AdminOrderDetailPage({
   }
 
   const db = getDb();
+  const settings = await getStoreSettings();
 
   const [order] = await db
     .select()
@@ -314,10 +316,12 @@ export default async function AdminOrderDetailPage({
                     )}
                   </>
                 )}
-                <div className="flex justify-between text-xs text-muted">
-                  <span>{t.sections.items.gstIncluded}</span>
-                  <span>{formatAud(order.gst_total_cents)}</span>
-                </div>
+                {settings?.gst_registered && (
+                  <div className="flex justify-between text-xs text-muted">
+                    <span>{t.sections.items.gstIncluded}</span>
+                    <span>{formatAud(order.gst_total_cents)}</span>
+                  </div>
+                )}
               </div>
             </div>
           </div>

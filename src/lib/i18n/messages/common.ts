@@ -26,7 +26,7 @@ const en = {
     whatsappContact: "Contact via WhatsApp",
     returnsNotice: "Returns & refunds per Australian Consumer Law.",
     paymentsTitle: "Payments",
-    paymentsDesc: "Bank transfer in AUD, GST included.",
+    paymentsDesc: "Bank transfer in AUD.",
     copyright: "© {year} AU Apparel",
     admin: "Admin",
     dbWarning:
@@ -65,7 +65,7 @@ const es: typeof en = {
     whatsappContact: "Contacto por WhatsApp",
     returnsNotice: "Devoluciones y reembolsos según la Australian Consumer Law.",
     paymentsTitle: "Pagos",
-    paymentsDesc: "Transferencia bancaria en AUD, GST incluido.",
+    paymentsDesc: "Transferencia bancaria en AUD.",
     copyright: "© {year} AU Apparel",
     admin: "Admin",
     dbWarning:

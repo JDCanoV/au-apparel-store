@@ -40,6 +40,17 @@ describe.skipIf(!url)(
         expect(row.abn).toBeNull();
       }));
 
+    it("is not GST registered unless set explicitly", () =>
+      inTx(async (tx) => {
+        await tx`delete from store_settings`;
+        await tx`
+          insert into store_settings (id, legal_name, support_email)
+          values (true, 'Test Store', 'test@example.com')
+        `;
+        const [row] = await tx<{ gst_registered: boolean }[]>`select gst_registered from store_settings`;
+        expect(row.gst_registered).toBe(false);
+      }));
+
     it("still rejects an ABN that is not 11 digits", async () => {
       await expect(
         inTx(async (tx) => {

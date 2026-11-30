@@ -237,6 +237,7 @@ export default async function CartPage() {
             subtotalCents={subtotalCents}
             itemCount={itemCount}
             pickupAddress={pickupAddress}
+            gstRegistered={settings?.gst_registered ?? false}
             rates={rates}
             t={checkoutT}
             locale={locale}
