@@ -1,7 +1,7 @@
 const en = {
   metadata: {
     title: "Gift Cards",
-    description: "AU Apparel digital gift cards. Check your available balance, expiry date, and terms.",
+    description: "María Antonia AU digital gift cards. Check your available balance, expiry date, and terms.",
   },
   title: "Gift Cards",
   subtitle: "Digital gift cards for timeless essentials. Valid for 3 years, with no extra fees.",
@@ -15,7 +15,7 @@ const en = {
     step3Desc: "Apply the code during checkout to use your available balance.",
     availableAmountsLabel: "Available amounts:",
     whatsappButton: "Order a gift card via WhatsApp",
-    whatsappMessage: "Hello, I would like to order a gift card from AU Apparel.",
+    whatsappMessage: "Hello, I would like to order a gift card from María Antonia AU.",
   },
   balance: {
     title: "Check Your Balance",
@@ -59,7 +59,7 @@ const en = {
 const es: typeof en = {
   metadata: {
     title: "Tarjetas de regalo",
-    description: "Tarjetas de regalo digitales de AU Apparel. Consulta tu saldo disponible, fecha de vencimiento y términos.",
+    description: "Tarjetas de regalo digitales de María Antonia AU. Consulta tu saldo disponible, fecha de vencimiento y términos.",
   },
   title: "Tarjetas de regalo",
   subtitle: "Tarjetas de regalo digitales para esenciales atemporales. Válidas por 3 años, sin comisiones adicionales.",
@@ -73,7 +73,7 @@ const es: typeof en = {
     step3Desc: "Ingresa el código al pagar para descontar tu saldo disponible.",
     availableAmountsLabel: "Montos disponibles:",
     whatsappButton: "Pedir una tarjeta por WhatsApp",
-    whatsappMessage: "Hola, quiero pedir una tarjeta de regalo en AU Apparel.",
+    whatsappMessage: "Hola, quiero pedir una tarjeta de regalo en María Antonia AU.",
   },
   balance: {
     title: "Consulta tu saldo",

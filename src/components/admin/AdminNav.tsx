@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
@@ -45,15 +46,19 @@ export function AdminNav({
     <header className="sticky top-0 z-40 w-full border-b border-line bg-white">
       {/* Barra principal superior */}
       <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-4 sm:px-6">
-        {/* Marca: "AU Apparel · Admin" (link a /admin) */}
+        {/* Marca: monograma MA · Admin (link a /admin) */}
         <div className="flex items-center gap-6">
           <Link
             href="/admin"
             className="flex items-center gap-1.5 rounded-sm py-1 text-ink transition-opacity hover:opacity-90 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand"
           >
-            <span className="font-logo whitespace-nowrap text-[20px] leading-none text-brand sm:text-[24px]">
-              AU Apparel
-            </span>
+            <Image
+              src="/brand/monogram.png"
+              alt="María Antonia AU"
+              width={401}
+              height={257}
+              className="h-7 w-auto"
+            />
             <span className="text-sm text-muted">·</span>
             <span className="text-xs font-semibold uppercase tracking-wider text-muted">
               Admin

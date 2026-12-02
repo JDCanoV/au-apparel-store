@@ -31,7 +31,8 @@ const en = {
     abn: "ABN {abn}",
     paymentsTitle: "Payments",
     paymentsDesc: "Bank transfer in AUD.",
-    copyright: "© {year} AU Apparel",
+    copyright: "© {year} María Antonia AU",
+    instagram: "Follow us on Instagram",
     admin: "Admin",
     dbWarning:
       "DATABASE_URL sin configurar: copiá .env.example a .env.local para activar catálogo y checkout.",
@@ -74,7 +75,8 @@ const es: typeof en = {
     abn: "ABN {abn}",
     paymentsTitle: "Pagos",
     paymentsDesc: "Transferencia bancaria en AUD.",
-    copyright: "© {year} AU Apparel",
+    copyright: "© {year} María Antonia AU",
+    instagram: "Síguenos en Instagram",
     admin: "Admin",
     dbWarning:
       "DATABASE_URL sin configurar: copiá .env.example a .env.local para activar catálogo y checkout.",

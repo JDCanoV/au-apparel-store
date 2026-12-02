@@ -205,38 +205,23 @@ export default async function OrderPage({
             </div>
 
             <dl className="grid grid-cols-1 gap-x-6 gap-y-4 text-sm sm:grid-cols-2 pt-1">
-              <div>
-                <dt className="text-[11px] font-medium uppercase tracking-wider text-muted">
-                  {t.bank.accountHolder}
-                </dt>
-                <dd className="mt-0.5 font-medium text-ink">
-                  {settings?.bank_account_name ?? "AU Apparel Pty Ltd"}
-                </dd>
-              </div>
-              <div>
-                <dt className="text-[11px] font-medium uppercase tracking-wider text-muted">
-                  {t.bank.bsb}
-                </dt>
-                <dd className="mt-0.5 font-mono font-medium text-ink">
-                  {settings?.bank_bsb ?? "—"}
-                </dd>
-              </div>
-              <div>
-                <dt className="text-[11px] font-medium uppercase tracking-wider text-muted">
-                  {t.bank.accountNumber}
-                </dt>
-                <dd className="mt-0.5 font-mono font-medium text-ink">
-                  {settings?.bank_account_number ?? "—"}
-                </dd>
-              </div>
-              <div>
-                <dt className="text-[11px] font-medium uppercase tracking-wider text-muted">
-                  {t.bank.payId}
-                </dt>
-                <dd className="mt-0.5 font-mono font-medium text-ink">
-                  {settings?.bank_payid ?? "—"}
-                </dd>
-              </div>
+              {[
+                { label: t.bank.accountHolder, value: settings?.bank_account_name, mono: false },
+                { label: t.bank.payId, value: settings?.bank_payid, mono: true },
+                { label: t.bank.bsb, value: settings?.bank_bsb, mono: true },
+                { label: t.bank.accountNumber, value: settings?.bank_account_number, mono: true },
+              ]
+                .filter((row) => row.value)
+                .map((row) => (
+                  <div key={row.label}>
+                    <dt className="text-[11px] font-medium uppercase tracking-wider text-muted">
+                      {row.label}
+                    </dt>
+                    <dd className={`mt-0.5 font-medium text-ink ${row.mono ? "font-mono" : ""}`}>
+                      {row.value}
+                    </dd>
+                  </div>
+                ))}
               <div className="sm:col-span-2">
                 <dt className="text-[11px] font-medium uppercase tracking-wider text-muted">
                   {t.bank.exactAmount}

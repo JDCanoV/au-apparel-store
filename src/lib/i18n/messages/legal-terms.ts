@@ -177,7 +177,7 @@ const en = {
     {
       heading: "22. General",
       bullets: [
-        "These terms are governed by the laws in force in the State or Territory of Australia where the seller carries on business, and the courts of that State or Territory have jurisdiction, without limiting any right you have to bring a claim where you live.",
+        "These terms are governed by the laws in force in Victoria, Australia, and the courts of Victoria have jurisdiction, without limiting any right you have to bring a claim where you live.",
         "If any part of these terms is found to be invalid or unenforceable, the rest remains in force.",
         "If we do not enforce a right under these terms straight away, we do not give up that right.",
         "These terms, together with the policies mentioned in section 2, are the entire agreement between you and us about your purchases.",
@@ -360,7 +360,7 @@ const es: typeof en = {
     {
       heading: "22. Disposiciones generales",
       bullets: [
-        "Estos términos se rigen por las leyes vigentes en el estado o territorio de Australia donde el vendedor opera su negocio, y los tribunales de ese estado o territorio son competentes, sin limitar tu derecho a presentar un reclamo donde vives.",
+        "Estos términos se rigen por las leyes vigentes en Victoria, Australia, y los tribunales de Victoria son competentes, sin limitar tu derecho a presentar un reclamo donde vives.",
         "Si alguna parte de estos términos se considera inválida o inaplicable, el resto sigue vigente.",
         "Si no ejercemos de inmediato un derecho que nos dan estos términos, no renunciamos a él.",
         "Estos términos, junto con las políticas mencionadas en la sección 2, son el acuerdo completo entre tú y nosotros sobre tus compras.",
