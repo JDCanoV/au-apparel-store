@@ -125,7 +125,7 @@ const en = {
         },
       },
     },
-    whatsappDefaultMessage: "Hello{name}, this is AU Apparel regarding your order {orderRef}.",
+    whatsappDefaultMessage: "Hello{name}, this is María Antonia AU regarding your order {orderRef}.",
   },
   actions: {
     confirm: {
@@ -291,7 +291,7 @@ const es: typeof en = {
         },
       },
     },
-    whatsappDefaultMessage: "Hola{name}, te contactamos desde AU Apparel sobre tu pedido {orderRef}.",
+    whatsappDefaultMessage: "Hola{name}, te contactamos desde María Antonia AU sobre tu pedido {orderRef}.",
   },
   actions: {
     confirm: {

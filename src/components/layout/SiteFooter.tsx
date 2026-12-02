@@ -1,3 +1,4 @@
+import Image from "next/image";
 import Link from "next/link";
 
 import { isDbConfigured } from "@/lib/env";
@@ -5,6 +6,8 @@ import { format } from "@/lib/i18n/format";
 import type { CommonMessages } from "@/lib/i18n/messages/common";
 import { getStoreSettings } from "@/lib/store-settings";
 import { buildWhatsAppLink } from "@/lib/whatsapp";
+
+const INSTAGRAM_URL = "https://www.instagram.com/maria.antonia.au/";
 
 interface SiteFooterProps {
   t: CommonMessages;
@@ -30,10 +33,29 @@ export async function SiteFooter({ t }: SiteFooterProps) {
         <div className="grid grid-cols-1 gap-8 md:grid-cols-4">
           {/* Col 1: Marca */}
           <div>
-            <span className="font-logo text-2xl text-brand">AU Apparel</span>
+            <Image
+              src="/brand/logo.png"
+              alt="María Antonia AU"
+              width={737}
+              height={465}
+              className="h-20 w-auto"
+            />
             <p className="mt-3 text-xs leading-relaxed text-muted">
               {t.footer.tagline}
             </p>
+            <a
+              href={INSTAGRAM_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="mt-3 inline-flex items-center gap-2 text-xs text-muted hover:text-ink transition-colors"
+            >
+              <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.75} aria-hidden="true">
+                <rect x="3" y="3" width="18" height="18" rx="5" />
+                <circle cx="12" cy="12" r="4" />
+                <circle cx="17.5" cy="6.5" r="0.75" fill="currentColor" stroke="none" />
+              </svg>
+              {t.footer.instagram}
+            </a>
           </div>
 
           {/* Col 2: Shop */}
