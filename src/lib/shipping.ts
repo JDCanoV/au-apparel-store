@@ -1,3 +1,4 @@
+import type { LegalSection } from "@/lib/i18n/messages/legal";
 import type { ShippingConfig } from "@/lib/money";
 
 export interface ZonePricing {
@@ -63,4 +64,22 @@ export function resolveShippingZone<T extends ZoneMatcher>(
   );
 
   return restOfWorldZone ?? null;
+}
+
+/**
+ * Filters out the Express cost bullet from shipping legal sections when Express is unavailable.
+ */
+export function filterShippingLegalSections(
+  sections: LegalSection[],
+  expressAvailable: boolean,
+): LegalSection[] {
+  if (expressAvailable) return sections;
+  return sections.map((section) =>
+    section.bullets
+      ? {
+          ...section,
+          bullets: section.bullets.filter((b) => !b.includes("{expressPrice}")),
+        }
+      : section,
+  );
 }
