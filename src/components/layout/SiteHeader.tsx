@@ -1,3 +1,4 @@
+import Image from "next/image";
 import Link from "next/link";
 
 import { LanguageSwitcher } from "@/components/LanguageSwitcher";
@@ -71,9 +72,16 @@ export function SiteHeader({ locale, t, cartCount }: SiteHeaderProps) {
 
           <Link
             href="/"
-            className="font-logo text-[28px] leading-none text-brand hover:opacity-90 transition-opacity focus:outline-none focus:ring-2 focus:ring-brand rounded-sm"
+            className="block hover:opacity-90 transition-opacity focus:outline-none focus:ring-2 focus:ring-brand rounded-sm"
           >
-            AU Apparel
+            <Image
+              src="/brand/logo-horizontal.png"
+              alt="María Antonia AU"
+              width={1065}
+              height={220}
+              priority
+              className="h-7 w-auto sm:h-9"
+            />
           </Link>
         </div>
 

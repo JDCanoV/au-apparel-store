@@ -1,5 +1,5 @@
 const en = {
-  brand: "AU Apparel · Admin",
+  brand: "María Antonia AU · Admin",
   nav: {
     home: "Home",
     orders: "Orders",
@@ -17,7 +17,7 @@ const en = {
 };
 
 const es: typeof en = {
-  brand: "AU Apparel · Admin",
+  brand: "María Antonia AU · Admin",
   nav: {
     home: "Inicio",
     orders: "Pedidos",

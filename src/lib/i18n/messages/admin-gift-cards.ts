@@ -74,7 +74,7 @@ const en = {
     internalNote: "Internal note",
     sendWhatsApp: "Send via WhatsApp",
     whatsAppMessage:
-      "Hi! Here is your AU Apparel gift card with a balance of {amount}. Code: {code}. Valid until: {expires}. You can redeem it at checkout in our store.",
+      "Hi! Here is your María Antonia AU gift card with a balance of {amount}. Code: {code}. Valid until: {expires}. You can redeem it at checkout in our store.",
     historyTitle: "Transaction history",
     historyEmpty: "No transactions recorded yet.",
     historyTable: {
@@ -188,7 +188,7 @@ const es: typeof en = {
     internalNote: "Nota interna",
     sendWhatsApp: "Enviar por WhatsApp",
     whatsAppMessage:
-      "¡Hola! Aquí tienes tu tarjeta de regalo de AU Apparel con un saldo de {amount}. Tu código es {code}. Válida hasta: {expires}. Puedes usarla al pagar en el checkout de nuestra tienda.",
+      "¡Hola! Aquí tienes tu tarjeta de regalo de María Antonia AU con un saldo de {amount}. Tu código es {code}. Válida hasta: {expires}. Puedes usarla al pagar en el checkout de nuestra tienda.",
     historyTitle: "Historial de movimientos",
     historyEmpty: "Aún no hay movimientos registrados.",
     historyTable: {
