@@ -56,6 +56,27 @@ function formatSydneyExpiry(
   return isPast ? `${formatted} ${t.expiry.expiredSuffix}` : formatted;
 }
 
+function renderShippingBadge(
+  shippingMethod: string | null,
+  t: AdminOrdersMessages["orders"],
+) {
+  if (shippingMethod === "pickup") {
+    return (
+      <span className="inline-flex items-center rounded-full bg-sky-50 px-2 py-0.5 text-[11px] font-medium text-sky-800 border border-sky-200">
+        {t.badges.pickup}
+      </span>
+    );
+  }
+  if (shippingMethod === "express") {
+    return (
+      <span className="inline-flex items-center rounded-full bg-indigo-50 px-2 py-0.5 text-[11px] font-medium text-indigo-800 border border-indigo-200">
+        {t.badges.express}
+      </span>
+    );
+  }
+  return null;
+}
+
 function renderStatusBadge(
   status: string,
   paymentMethod: string,
@@ -199,11 +220,7 @@ export default async function AdminOrdersPage({
                       >
                         {orderRef}
                       </Link>
-                      {order.shipping_method === "pickup" && (
-                        <span className="inline-flex items-center rounded-full bg-sky-50 px-2 py-0.5 text-[11px] font-medium text-sky-800 border border-sky-200">
-                          {t.badges.pickup}
-                        </span>
-                      )}
+                      {renderShippingBadge(order.shipping_method, t)}
                     </div>
                     {renderStatusBadge(order.payment_status, order.payment_method, t)}
                   </div>
@@ -301,11 +318,7 @@ export default async function AdminOrdersPage({
                           >
                             {orderRef}
                           </Link>
-                          {order.shipping_method === "pickup" && (
-                            <span className="inline-flex items-center rounded-full bg-sky-50 px-2 py-0.5 text-[11px] font-medium text-sky-800 border border-sky-200">
-                              {t.badges.pickup}
-                            </span>
-                          )}
+                          {renderShippingBadge(order.shipping_method, t)}
                         </div>
                       </td>
                       <td className="whitespace-nowrap px-4 py-3 text-muted">

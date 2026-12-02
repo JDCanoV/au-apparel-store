@@ -6,7 +6,7 @@ export interface LegalSection {
 
 // Placeholders filled by the pages from store_settings / shipping zone:
 // {days} return window, {email} support email, {price} standard shipping,
-// {min} free shipping items, {pickup} pickup address.
+// {expressPrice} express shipping, {min} free shipping items, {pickup} pickup address.
 const en = {
   common: {
     noPickup: "Pick up is not available at the moment.",
@@ -82,15 +82,16 @@ const en = {
       {
         heading: "Shipping cost",
         bullets: [
-          "Standard shipping: {price}.",
-          "FREE shipping on orders of {min} or more items.",
+          "Standard shipping: {price} (3–4 business days).",
+          "Express shipping: {expressPrice} (1–2 business days).",
+          "FREE Standard shipping on orders of {min} or more items.",
           "Pick up: always free.",
         ],
       },
       {
         heading: "When your order ships",
         paragraphs: [
-          "You pay by bank transfer, so your order is prepared once we confirm your payment. We dispatch within 1–2 business days of confirming it, and delivery usually takes 2–6 business days depending on your location.",
+          "You pay by bank transfer, so your order is prepared once we confirm your payment. We dispatch within 1–2 business days of confirming it, and delivery usually takes 3–4 business days with Standard or 1–2 business days with Express depending on your location.",
           "When it ships, we send you the tracking details on WhatsApp.",
         ],
       },
@@ -192,15 +193,16 @@ const es: typeof en = {
       {
         heading: "Costo del envío",
         bullets: [
-          "Envío estándar: {price}.",
-          "Envío GRATIS por la compra de {min} o más prendas.",
+          "Envío estándar: {price} (3–4 días hábiles).",
+          "Envío express: {expressPrice} (1–2 días hábiles).",
+          "Envío estándar GRATIS por la compra de {min} o más prendas.",
           "Recogida: siempre gratis.",
         ],
       },
       {
         heading: "Cuándo se envía tu pedido",
         paragraphs: [
-          "Como el pago es por transferencia, preparamos tu pedido cuando confirmamos el pago. Lo despachamos dentro de 1–2 días hábiles después de confirmarlo y la entrega suele tardar 2–6 días hábiles según tu ubicación.",
+          "Como el pago es por transferencia, preparamos tu pedido cuando confirmamos el pago. Lo despachamos dentro de 1–2 días hábiles después de confirmarlo y la entrega suele tardar 3–4 días hábiles con envío estándar o 1–2 días hábiles con envío express según tu ubicación.",
           "Cuando sale, te mandamos el número de seguimiento por WhatsApp.",
         ],
       },

@@ -177,10 +177,16 @@ export default async function AdminOrderDetailPage({
               className={`inline-flex items-center rounded-full px-3 py-1 text-xs font-semibold border ${
                 order.shipping_method === "pickup"
                   ? "bg-sky-50 text-sky-800 border-sky-300"
-                  : "bg-surface text-ink border-line"
+                  : order.shipping_method === "express"
+                    ? "bg-indigo-50 text-indigo-800 border-indigo-300"
+                    : "bg-surface text-ink border-line"
               }`}
             >
-              {order.shipping_method === "pickup" ? t.delivery.pickup : t.delivery.shipping}
+              {order.shipping_method === "pickup"
+                ? t.delivery.pickup
+                : order.shipping_method === "express"
+                  ? t.delivery.express
+                  : t.delivery.shipping}
             </span>
           </div>
           <p className="mt-1 text-xs text-muted">
@@ -289,7 +295,9 @@ export default async function AdminOrderDetailPage({
                       method:
                         order.shipping_method === "pickup"
                           ? t.sections.items.shippingPickup
-                          : order.shipping_method ?? t.sections.items.shippingDefault,
+                          : order.shipping_method === "express"
+                            ? t.sections.items.shippingExpress
+                            : t.sections.items.shippingDefault,
                     })}
                   </span>
                   <span className="font-medium text-ink">

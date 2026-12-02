@@ -39,6 +39,7 @@ export type CheckoutCustomerInput =
       city: string;
       postcode: string;
       whatsapp: string;
+      shipping_method?: "standard" | "express";
     }
   | {
       delivery_method: "pickup";
@@ -102,15 +103,19 @@ export async function placeCheckoutOrder(
     throw new Error("SHIPPING_ZONE_REQUIRED");
   }
 
-  const shippingConfig = shippingZone
-    ? shippingConfigFromZone(shippingZone).config
-    : { standardCents: 0, expressCents: 0 };
+  const shippingInfo = shippingZone
+    ? shippingConfigFromZone(shippingZone)
+    : { config: { standardCents: 0, expressCents: 0 }, expressAvailable: false };
 
-  const shippingMethod = isPickup ? "pickup" : "standard";
+  const shippingMethod = isPickup ? "pickup" : (input.shipping_method ?? "standard");
+  if (shippingMethod === "express" && !shippingInfo.expressAvailable) {
+    throw new Error("EXPRESS_NOT_AVAILABLE");
+  }
+
   const totals = calcOrderTotals(
     lines.map((l) => ({ unitPriceCents: l.unitPriceCents, quantity: l.quantity })),
     shippingMethod,
-    shippingConfig,
+    shippingInfo.config,
   );
 
   let normalizedCardCode: string | null = null;

@@ -8,7 +8,7 @@ import { isDbConfigured } from "@/lib/env";
 import { legalMessages } from "@/lib/i18n/messages/legal";
 import { getLocale } from "@/lib/i18n/server";
 import { FREE_SHIPPING_MIN_ITEMS, formatAud } from "@/lib/money";
-import { resolveShippingZone } from "@/lib/shipping";
+import { filterShippingLegalSections, resolveShippingZone } from "@/lib/shipping";
 import { getStoreSettings } from "@/lib/store-settings";
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -24,14 +24,19 @@ export default async function ShippingPage() {
     ? await getDb().select().from(shippingZones).where(eq(shippingZones.is_active, true))
     : [];
   const auZone = resolveShippingZone(zones, "AU");
+  const hasExpress =
+    auZone?.express_cents !== null && auZone?.express_cents !== undefined;
+  const expressPrice = hasExpress ? formatAud(auZone.express_cents as number) : "";
+  const sections = filterShippingLegalSections(t.sections, hasExpress);
 
   return (
     <LegalPage
       title={t.title}
       intro={t.intro}
-      sections={t.sections}
+      sections={sections}
       vars={{
         price: auZone ? formatAud(auZone.standard_cents) : "—",
+        expressPrice,
         min: FREE_SHIPPING_MIN_ITEMS,
         pickup: settings?.pickup_address?.trim() || common.noPickup,
         email: settings?.support_email ?? "",

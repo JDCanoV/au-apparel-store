@@ -342,7 +342,9 @@ export default async function OrderPage({
                   method:
                     order.shipping_method === "pickup"
                       ? t.totals.pickup
-                      : t.totals.standard,
+                      : order.shipping_method === "express"
+                        ? t.totals.express
+                        : t.totals.standard,
                 })}
               </span>
               <span className="font-medium text-ink">

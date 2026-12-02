@@ -39,9 +39,11 @@ const en = {
     balance: "Available: {amount}",
   },
   shipping: {
-    standard: "Standard (2-6 business days)",
+    standard: "Standard (3–4 business days)",
+    express: "Express (1–2 business days)",
     free: "Free",
     freeShippingUnlocked: "Free shipping unlocked",
+    freeShippingStandardOnly: "Free shipping applies to Standard shipping only",
     addItemsForFreeShipping: "Add {count} more item(s) for free shipping",
   },
   summary: {
@@ -70,6 +72,7 @@ const en = {
     suburbRequired: "Enter your suburb",
     cityRequired: "Enter your city",
     postcodeAuRequired: "Postcode for Australia is required and must have 4 digits",
+    shippingMethodInvalid: "Select a valid shipping method",
   },
   errors: {
     formInvalid: "Please check the information entered in the form.",
@@ -77,6 +80,7 @@ const en = {
     stockUnavailable:
       "Insufficient stock for {product} ({variant}). Available: {count}.",
     noShippingCoverage: "Shipping is not available at this time.",
+    expressNotAvailable: "Express shipping is not available at this time.",
     pickupUnavailable: "Store pickup is not available at this time.",
     stockInsufficient:
       "Insufficient stock to complete purchase. Please refresh your bag and try again.",
@@ -124,9 +128,11 @@ const es: typeof en = {
     balance: "Disponible: {amount}",
   },
   shipping: {
-    standard: "Standard (2-6 días hábiles)",
+    standard: "Standard (3–4 días hábiles)",
+    express: "Express (1–2 días hábiles)",
     free: "Gratis",
     freeShippingUnlocked: "Envío gratis desbloqueado",
+    freeShippingStandardOnly: "El envío gratis aplica solo para envío Standard",
     addItemsForFreeShipping: "Agrega {count} prenda(s) más para envío gratis",
   },
   summary: {
@@ -156,6 +162,7 @@ const es: typeof en = {
     cityRequired: "Ingresa tu ciudad",
     postcodeAuRequired:
       "El código postal para Australia es obligatorio y debe tener 4 dígitos",
+    shippingMethodInvalid: "Selecciona un método de envío válido",
   },
   errors: {
     formInvalid: "Por favor revisa los datos ingresados en el formulario.",
@@ -163,6 +170,7 @@ const es: typeof en = {
     stockUnavailable:
       "Sin stock suficiente de {product} ({variant}). Disponible: {count}.",
     noShippingCoverage: "El envío no está disponible en este momento.",
+    expressNotAvailable: "El envío Express no está disponible en este momento.",
     pickupUnavailable: "La recogida en tienda no está disponible en este momento.",
     stockInsufficient:
       "Sin stock suficiente para completar la compra. Actualiza el carrito e intenta de nuevo.",

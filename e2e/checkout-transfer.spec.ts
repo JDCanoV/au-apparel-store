@@ -9,7 +9,7 @@ import { homeMessages } from "../src/lib/i18n/messages/home";
 import { orderMessages } from "../src/lib/i18n/messages/order";
 import { productMessages } from "../src/lib/i18n/messages/product";
 import { format } from "../src/lib/i18n/format";
-import { freeShippingNudge } from "../src/lib/money";
+import { formatAud, freeShippingNudge } from "../src/lib/money";
 import { resolveShippingZone, type ZoneMatcher } from "../src/lib/shipping";
 import {
   archiveProducts,
@@ -433,4 +433,68 @@ test("product page free-shipping nudge adapts from 0 to 1 item in cart", async (
   await expect(
     page.getByText(format(productMessages.en.shippingNudge[oneItemNudge.key], oneItemNudge.params)),
   ).toBeVisible();
+});
+
+test("express shipping: live checkout total includes express price and shows Express on order and admin", async ({ page }) => {
+  const variant = await pickVariantWithStock();
+  const [variantPriceRow] = await sql<{ price_cents: number }[]>`
+    select price_cents from variants where id = ${variant.id}`;
+  const priceCents = variantPriceRow.price_cents;
+
+  const activeZones = await sql<ZoneMatcher[]>`
+    select id, name, countries, is_rest_of_world, is_active, standard_cents, express_cents
+      from shipping_zones
+     where is_active = true`;
+  const auZone = resolveShippingZone(activeZones, "AU");
+  if (!auZone || auZone.express_cents === null || auZone.express_cents === undefined) {
+    throw new Error("Active AU shipping zone with express_cents is required for E2E");
+  }
+  const expressCents = auZone.express_cents;
+  const expectedTotal = formatAud(priceCents + expressCents);
+
+  await page.goto(`/shop/${variant.product_slug}`);
+  await selectProductVariant(page, variant);
+  await page.getByRole("button", { name: productMessages.en.purchase.addToCart }).click();
+  await expect(page.getByText(productMessages.en.purchase.added)).toBeVisible();
+
+  await page.goto("/cart");
+  const expressRadio = page.getByRole("radio", { name: /Express/ });
+  await expect(expressRadio).toBeVisible();
+  await expressRadio.check();
+
+  const summaryAside = page.locator("aside");
+  await expect(summaryAside).toContainText(formatAud(expressCents));
+  await expect(summaryAside).toContainText(expectedTotal);
+
+  await fillSimplifiedCheckout(page, "Express Tester", "0412 345 678");
+  await page.getByRole("button", { name: checkoutMessages.en.submit.idle, exact: true }).click();
+
+  await page.waitForURL(/\/order\/[0-9a-f-]{36}$/);
+  const orderId = page.url().split("/").pop()!;
+  const orderRef = await readOrderRef(orderId);
+
+  await expect(
+    page.getByText(format(orderMessages.en.totals.shipping, { method: orderMessages.en.totals.express })),
+  ).toBeVisible();
+  await expect(page.getByText(expectedTotal).first()).toBeVisible();
+
+  await loginAdmin(page);
+  await page.goto("/admin/orders");
+  const row = page
+    .getByRole("row")
+    .filter({ has: page.getByRole("link", { name: orderRef, exact: true }) });
+  await expect(row).toContainText(adminOrdersMessages.en.orders.badges.express);
+
+  await page.getByRole("link", { name: orderRef, exact: true }).click();
+  await page.waitForURL(new RegExp(`/admin/orders/${orderId}$`));
+  await expect(page.getByText(adminOrdersMessages.en.detail.delivery.express, { exact: true })).toBeVisible();
+  await expect(
+    page.getByText(
+      format(adminOrdersMessages.en.detail.sections.items.shipping, {
+        method: adminOrdersMessages.en.detail.sections.items.shippingExpress,
+      }),
+    ),
+  ).toBeVisible();
+
+  await expireOrder(orderId);
 });

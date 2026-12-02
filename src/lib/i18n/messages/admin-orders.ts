@@ -50,6 +50,7 @@ const en = {
       cancelled: "Cancelled",
       paidWithGiftCard: "Paid with gift card",
       pickup: "Pick up",
+      express: "Express",
     },
   },
   detail: {
@@ -60,6 +61,7 @@ const en = {
     placedAt: "Placed on {date} (Sydney time)",
     delivery: {
       shipping: "Shipping",
+      express: "Express",
       pickup: "Pick up",
     },
     sections: {
@@ -107,6 +109,7 @@ const en = {
         discount: "Discount",
         shipping: "Shipping ({method})",
         shippingDefault: "Standard",
+        shippingExpress: "Express",
         shippingPickup: "Pick up",
         grandTotal: "Total (AUD)",
         giftCard: "Gift card",
@@ -216,6 +219,7 @@ const es: typeof en = {
       cancelled: "Cancelado",
       paidWithGiftCard: "Pagado con tarjeta de regalo",
       pickup: "Recoger",
+      express: "Express",
     },
   },
   detail: {
@@ -226,6 +230,7 @@ const es: typeof en = {
     placedAt: "Realizado el {date} (Hora de Sídney)",
     delivery: {
       shipping: "Envío",
+      express: "Express",
       pickup: "Recoger el pedido",
     },
     sections: {
@@ -273,6 +278,7 @@ const es: typeof en = {
         discount: "Descuento",
         shipping: "Envío ({method})",
         shippingDefault: "Estándar",
+        shippingExpress: "Express",
         shippingPickup: "Recoger el pedido",
         grandTotal: "Total (AUD)",
         giftCard: "Tarjeta de regalo",

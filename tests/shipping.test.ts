@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
 
-import { resolveShippingZone, shippingConfigFromZone } from "../src/lib/shipping";
+import { legalMessages } from "../src/lib/i18n/messages/legal";
+import {
+  filterShippingLegalSections,
+  resolveShippingZone,
+  shippingConfigFromZone,
+} from "../src/lib/shipping";
 
 describe("shippingConfigFromZone", () => {
   it("zona con standard y express definidos", () => {
@@ -92,5 +97,25 @@ describe("resolveShippingZone", () => {
     const activeWithoutRow = zones.filter((z) => !z.is_rest_of_world && z.is_active);
     const zoneUs = resolveShippingZone(activeWithoutRow, "US");
     expect(zoneUs).toBeNull();
+  });
+});
+
+describe("filterShippingLegalSections", () => {
+  it("keeps the Express bullet when express is available", () => {
+    const filtered = filterShippingLegalSections(legalMessages.en.shipping.sections, true);
+    const costSection = filtered.find((s) => s.heading === "Shipping cost");
+    expect(costSection?.bullets?.some((b) => b.includes("{expressPrice}"))).toBe(true);
+  });
+
+  it("omits the Express bullet when express is unavailable without mutating source", () => {
+    const filtered = filterShippingLegalSections(legalMessages.en.shipping.sections, false);
+    const costSection = filtered.find((s) => s.heading === "Shipping cost");
+    expect(costSection?.bullets?.some((b) => b.includes("{expressPrice}"))).toBe(false);
+    expect(costSection?.bullets).toHaveLength(3);
+
+    const originalCost = legalMessages.en.shipping.sections.find(
+      (s) => s.heading === "Shipping cost",
+    );
+    expect(originalCost?.bullets).toHaveLength(4);
   });
 });

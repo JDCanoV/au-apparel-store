@@ -18,7 +18,7 @@ import {
 } from "@/lib/gift-cards";
 import { checkoutMessages, type CheckoutMessages } from "@/lib/i18n/messages/checkout";
 import { format, getLocale } from "@/lib/i18n/server";
-import { resolveShippingZone } from "@/lib/shipping";
+import { resolveShippingZone, shippingConfigFromZone } from "@/lib/shipping";
 import { getStoreSettings } from "@/lib/store-settings";
 import { normalizeMobile } from "@/lib/whatsapp";
 
@@ -49,6 +49,11 @@ function createTransferCheckoutSchema(t: CheckoutMessages) {
       suburb: z.string().trim().min(1, t.validation.suburbRequired),
       city: z.string().trim().min(1, t.validation.cityRequired),
       postcode: z.string().trim().regex(/^\d{4}$/, t.validation.postcodeAuRequired),
+      shipping_method: z
+        .enum(["standard", "express"], {
+          message: t.validation.shippingMethodInvalid,
+        })
+        .default("standard"),
     }),
     z.object({
       delivery_method: z.literal("pickup"),
@@ -120,6 +125,7 @@ export async function placeTransferOrder(
 
   const rawDeliveryMethod =
     String(formData.get("delivery_method") ?? "").trim() || "shipping";
+  const rawShippingMethod = String(formData.get("shipping_method") ?? "").trim();
 
   const rawData = {
     delivery_method: rawDeliveryMethod,
@@ -129,6 +135,7 @@ export async function placeTransferOrder(
     city: String(formData.get("city") ?? "").trim(),
     postcode: String(formData.get("postcode") ?? "").trim(),
     whatsapp: String(formData.get("whatsapp") ?? "").trim(),
+    shipping_method: rawShippingMethod || undefined,
   };
 
   const rawGiftCardCode = formData.get("gift_card_code")
@@ -199,6 +206,16 @@ export async function placeTransferOrder(
         error: t.errors.noShippingCoverage,
       };
     }
+
+    const { expressAvailable } = shippingConfigFromZone(matchedZone);
+    if (input.shipping_method === "express" && !expressAvailable) {
+      return {
+        error: t.errors.expressNotAvailable,
+        fieldErrors: {
+          shipping_method: t.errors.expressNotAvailable,
+        },
+      };
+    }
   }
 
   let orderId: string;
@@ -223,6 +240,14 @@ export async function placeTransferOrder(
     }
     const cause = err instanceof Error ? err.cause : undefined;
     const errorMsg = `${err instanceof Error ? err.message : String(err)} ${cause instanceof Error ? cause.message : ""}`;
+    if (errorMsg.includes("EXPRESS_NOT_AVAILABLE")) {
+      return {
+        error: t.errors.expressNotAvailable,
+        fieldErrors: {
+          shipping_method: t.errors.expressNotAvailable,
+        },
+      };
+    }
     if (errorMsg.includes("STOCK_INSUFICIENTE")) {
       return {
         error: t.errors.stockInsufficient,

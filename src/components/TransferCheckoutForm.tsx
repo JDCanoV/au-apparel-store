@@ -153,6 +153,7 @@ export function TransferCheckoutForm({
   );
 
   const [deliveryMethod, setDeliveryMethod] = useState<"shipping" | "pickup">("shipping");
+  const [shippingMethod, setShippingMethod] = useState<"standard" | "express">("standard");
   const isPickup = Boolean(pickupAddress) && deliveryMethod === "pickup";
 
   const [giftCardInput, setGiftCardInput] = useState("");
@@ -174,20 +175,26 @@ export function TransferCheckoutForm({
 
   const matchedZone = resolveShippingZone(zones, "AU");
 
-  const shippingConfig = useMemo(() => {
+  const { config: shippingConfig, expressAvailable } = useMemo(() => {
     if (!matchedZone) {
       return {
-        standardCents: 0,
-        expressCents: 0,
+        config: {
+          standardCents: 0,
+          expressCents: 0,
+        },
+        expressAvailable: false,
       };
     }
-    return shippingConfigFromZone(matchedZone).config;
+    return shippingConfigFromZone(matchedZone);
   }, [matchedZone]);
+
+  const effectiveShippingMethod = expressAvailable ? shippingMethod : "standard";
+  const standardShippingCents = shippingCentsFor(itemCount, "standard", shippingConfig);
 
   const totals = useMemo(() => {
     const shippingCents = shippingCentsFor(
       itemCount,
-      isPickup ? "pickup" : "standard",
+      isPickup ? "pickup" : effectiveShippingMethod,
       shippingConfig,
     );
     const grandTotalCents = subtotalCents + shippingCents;
@@ -198,7 +205,7 @@ export function TransferCheckoutForm({
       grandTotalCents,
       gstTotalCents: gstFromInclusiveCents(grandTotalCents),
     };
-  }, [subtotalCents, itemCount, shippingConfig, isPickup]);
+  }, [subtotalCents, itemCount, shippingConfig, isPickup, effectiveShippingMethod]);
 
   const remainingForFreeShipping = itemsUntilFreeShipping(itemCount);
 
@@ -483,30 +490,79 @@ export function TransferCheckoutForm({
             </div>
 
             {/* Sección: Método de Envío */}
-            <div className="space-y-2.5 pt-2">
-              <div className="border-b border-line pb-2">
-                <h3 className="text-xs font-semibold uppercase tracking-widest text-ink">
-                  {t.sections.shippingMethod}
-                </h3>
+            <fieldset className="space-y-3 pt-2">
+              <legend className="w-full border-b border-line pb-2 text-xs font-semibold uppercase tracking-widest text-ink">
+                {t.sections.shippingMethod}
+              </legend>
+
+              <div className="space-y-2">
+                <label
+                  className={`flex min-h-[44px] cursor-pointer items-center justify-between gap-3 rounded-md border px-3.5 py-2.5 text-sm transition-colors ${
+                    effectiveShippingMethod === "standard"
+                      ? "border-brand bg-brand/5 text-ink"
+                      : "border-line bg-white text-ink hover:bg-surface"
+                  }`}
+                >
+                  <span className="flex items-center gap-3">
+                    <input
+                      type="radio"
+                      name="shipping_method"
+                      value="standard"
+                      checked={effectiveShippingMethod === "standard"}
+                      onChange={() => setShippingMethod("standard")}
+                      className="h-4 w-4 accent-[#502F1D]"
+                    />
+                    <span>{t.shipping.standard}</span>
+                  </span>
+                  <span className="font-medium text-ink">
+                    {standardShippingCents === 0
+                      ? t.shipping.free
+                      : formatAud(standardShippingCents)}
+                  </span>
+                </label>
+
+                {expressAvailable && (
+                  <label
+                    className={`flex min-h-[44px] cursor-pointer items-center justify-between gap-3 rounded-md border px-3.5 py-2.5 text-sm transition-colors ${
+                      effectiveShippingMethod === "express"
+                        ? "border-brand bg-brand/5 text-ink"
+                        : "border-line bg-white text-ink hover:bg-surface"
+                    }`}
+                  >
+                    <span className="flex items-center gap-3">
+                      <input
+                        type="radio"
+                        name="shipping_method"
+                        value="express"
+                        checked={effectiveShippingMethod === "express"}
+                        onChange={() => setShippingMethod("express")}
+                        className="h-4 w-4 accent-[#502F1D]"
+                      />
+                      <span>{t.shipping.express}</span>
+                    </span>
+                    <span className="font-medium text-ink">
+                      {formatAud(shippingConfig.expressCents)}
+                    </span>
+                  </label>
+                )}
               </div>
 
-              <p className="text-sm text-ink py-1">
-                {t.shipping.standard} —{" "}
-                <span className="font-medium">
-                  {totals.shippingCents === 0
-                    ? t.shipping.free
-                    : formatAud(totals.shippingCents)}
-                </span>
-              </p>
+              {state?.fieldErrors?.shipping_method && (
+                <p className="text-xs font-medium text-red-600" role="alert">
+                  {state.fieldErrors.shipping_method}
+                </p>
+              )}
 
               <p className="text-xs text-muted leading-relaxed">
                 {remainingForFreeShipping === 0
-                  ? t.shipping.freeShippingUnlocked
+                  ? effectiveShippingMethod === "express"
+                    ? t.shipping.freeShippingStandardOnly
+                    : t.shipping.freeShippingUnlocked
                   : format(t.shipping.addItemsForFreeShipping, {
                       count: remainingForFreeShipping,
                     })}
               </p>
-            </div>
+            </fieldset>
           </>
         )}
 
