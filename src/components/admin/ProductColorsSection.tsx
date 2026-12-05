@@ -26,7 +26,7 @@ import type {
   ProductColorDataResult,
   ProductColorItem,
 } from "@/lib/product-colors";
-import { publicImageUrl } from "@/lib/product-images";
+import { publicImageUrl } from "@/lib/product-image-utils";
 
 export interface ProductColorsSectionProps {
   productId: string;

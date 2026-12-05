@@ -11,7 +11,7 @@ import {
 } from "@/actions/admin-product-images";
 import { setImageColorAction } from "@/actions/admin-product-colors";
 import type { AdminCatalogMessages } from "@/lib/i18n/messages/admin-catalog";
-import { publicImageUrl } from "@/lib/product-images";
+import { publicImageUrl } from "@/lib/product-image-utils";
 
 export interface ProductImageData {
   id: string;

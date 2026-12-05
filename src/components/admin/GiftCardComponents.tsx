@@ -14,7 +14,7 @@ import {
   GIFT_CARD_AMOUNTS_CENTS,
   giftCardAvailableCents,
   type GiftCardAmountCents,
-} from "@/lib/gift-cards";
+} from "@/lib/gift-card-amounts";
 import {
   formatSydneyDate,
   formatSydneyDateTime,

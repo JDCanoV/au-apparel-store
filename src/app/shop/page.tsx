@@ -19,7 +19,7 @@ import { shopMessages } from "@/lib/i18n/messages/shop";
 import { getLocale } from "@/lib/i18n/server";
 import { getPaginationItems, getPaginationRangeInfo } from "@/lib/pagination";
 
-export const SHOP_PAGE_SIZE = 24;
+const SHOP_PAGE_SIZE = 24;
 
 // ISR corto: el precio/stock se refresca cada 30s; la validación final
 // ocurre igual en el servidor al hacer checkout.

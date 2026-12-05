@@ -6,15 +6,17 @@ import { giftCards, giftCardHolds, giftCardTransactions } from "./db/schema";
 import type * as schema from "./db/schema";
 import { pgError } from "./admin-catalog";
 
+import {
+  GIFT_CARD_AMOUNTS_CENTS,
+  type GiftCardAmountCents,
+  giftCardAvailableCents,
+} from "./gift-card-amounts";
+
+export { GIFT_CARD_AMOUNTS_CENTS, type GiftCardAmountCents, giftCardAvailableCents };
+
 export type GiftCardsDb = PostgresJsDatabase<typeof schema>;
 export type GiftCardsTx = Parameters<Parameters<GiftCardsDb["transaction"]>[0]>[0];
 export type GiftCardsExecutor = GiftCardsDb | GiftCardsTx;
-
-/**
- * Fixed amounts allowed for gift cards in integer cents (AUD).
- */
-export const GIFT_CARD_AMOUNTS_CENTS = [2500, 5000, 10000, 15000] as const;
-export type GiftCardAmountCents = (typeof GIFT_CARD_AMOUNTS_CENTS)[number];
 
 /**
  * Alphabet with no ambiguous characters (no 0, O, 1, I).
@@ -112,15 +114,6 @@ export function normalizeGiftCardCode(input: string | null | undefined): string 
     clean.slice(8, 12),
     clean.slice(12, 16),
   ].join("-");
-}
-
-/**
- * Pure helper: calculates available balance (balance_cents - reserved_cents).
- */
-export function giftCardAvailableCents(
-  card: Pick<schema.GiftCard, "balance_cents" | "reserved_cents">,
-): number {
-  return Math.max(0, card.balance_cents - card.reserved_cents);
 }
 
 /**

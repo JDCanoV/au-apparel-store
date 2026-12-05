@@ -8,7 +8,7 @@ import { format } from "@/lib/i18n/format";
 import type { Locale } from "@/lib/i18n/config";
 import type { AdminProductNewMessages } from "@/lib/i18n/messages/admin-product-new";
 import { normalizeHex } from "@/lib/product-colors";
-import { validateImageFile } from "@/lib/product-images";
+import { validateImageFile } from "@/lib/product-image-utils";
 
 export interface ColorBlock {
   id: string;
