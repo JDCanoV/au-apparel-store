@@ -69,7 +69,7 @@ const en = {
     {
       heading: "7. Information stored or sent overseas",
       paragraphs: [
-        "Our website and order database are set up to run on servers in Sydney, Australia. Some services we use may store or process information overseas: WhatsApp (Meta) and email providers may handle messages in countries such as the United States. We choose reputable providers and only share what is needed.",
+        "Our website is hosted by Hostinger and our order database by Supabase, both on servers in Singapore, so the information you give us is stored overseas. Some services we use may store or process information overseas: WhatsApp (Meta) and email providers may handle messages in countries such as the United States. We choose reputable providers and only share what is needed.",
       ],
     },
     {
@@ -200,7 +200,7 @@ const es: typeof en = {
     {
       heading: "7. Datos guardados o enviados al extranjero",
       paragraphs: [
-        "Nuestro sitio y nuestra base de pedidos están configurados para funcionar en servidores en Sídney, Australia. Algunos servicios que usamos pueden guardar o procesar datos en el extranjero: WhatsApp (Meta) y los proveedores de email pueden manejar mensajes en países como Estados Unidos. Elegimos proveedores confiables y solo compartimos lo necesario.",
+        "Nuestro sitio está alojado en Hostinger y nuestra base de pedidos en Supabase, ambos en servidores en Singapur, así que los datos que nos das se guardan en el extranjero. Algunos servicios que usamos pueden guardar o procesar datos en el extranjero: WhatsApp (Meta) y los proveedores de email pueden manejar mensajes en países como Estados Unidos. Elegimos proveedores confiables y solo compartimos lo necesario.",
       ],
     },
     {
