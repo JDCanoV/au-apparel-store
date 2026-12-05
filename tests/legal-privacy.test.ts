@@ -19,19 +19,21 @@ function collectPolicyStrings(policy: {
 }
 
 describe("privacyMessages", () => {
-  it("states Singapore, Hostinger and Supabase in section 7 (EN)", () => {
+  it("states Malaysia, Singapore, Hostinger and Supabase in section 7 (EN)", () => {
     const section7 = privacyMessages.en.sections.find((s) => s.heading.startsWith("7."));
     expect(section7).toBeDefined();
     const text = (section7!.paragraphs ?? []).join(" ");
+    expect(text).toContain("Malaysia");
     expect(text).toContain("Singapore");
     expect(text).toContain("Hostinger");
     expect(text).toContain("Supabase");
   });
 
-  it("states Singapur, Hostinger and Supabase in section 7 (ES)", () => {
+  it("states Malasia, Singapur, Hostinger and Supabase in section 7 (ES)", () => {
     const section7 = privacyMessages.es.sections.find((s) => s.heading.startsWith("7."));
     expect(section7).toBeDefined();
     const text = (section7!.paragraphs ?? []).join(" ");
+    expect(text).toContain("Malasia");
     expect(text).toContain("Singapur");
     expect(text).toContain("Hostinger");
     expect(text).toContain("Supabase");
