@@ -5,7 +5,7 @@ import Image from "next/image";
 
 import { format } from "@/lib/i18n/format";
 import type { ProductMessages } from "@/lib/i18n/messages/product";
-import { publicImageUrl } from "@/lib/product-images";
+import { publicImageUrl } from "@/lib/product-image-utils";
 
 export interface ProductImageItem {
   id: string;

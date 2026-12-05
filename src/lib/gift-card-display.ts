@@ -1,5 +1,5 @@
 import type { GiftCard } from "@/lib/db/schema";
-import { giftCardAvailableCents } from "@/lib/gift-cards";
+import { giftCardAvailableCents } from "@/lib/gift-card-amounts";
 import type { Locale } from "@/lib/i18n/config";
 
 export type GiftCardDisplayStatus = "active" | "depleted" | "expired" | "void";

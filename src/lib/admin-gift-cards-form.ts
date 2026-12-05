@@ -3,7 +3,7 @@ import { z } from "zod";
 import {
   GIFT_CARD_AMOUNTS_CENTS,
   type GiftCardAmountCents,
-} from "@/lib/gift-cards";
+} from "@/lib/gift-card-amounts";
 import type { AdminGiftCardsMessages } from "@/lib/i18n/messages/admin-gift-cards";
 
 export function getIssueGiftCardSchema(t: AdminGiftCardsMessages) {
