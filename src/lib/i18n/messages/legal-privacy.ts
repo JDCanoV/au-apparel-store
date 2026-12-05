@@ -59,7 +59,7 @@ const en = {
       ],
       bullets: [
         "Couriers (for example Australia Post or Sendle): your name, address and mobile number, to deliver your parcel.",
-        "Hosting and database providers (Vercel and Supabase): they store the website and our order database for us.",
+        "Hosting and database providers (Hostinger and Supabase): they store the website and our order database for us.",
         "WhatsApp (Meta): when you message us or we message you about your order.",
         "Our email provider: when you email us.",
         "Banks: to receive your transfer or send you a refund.",
@@ -190,7 +190,7 @@ const es: typeof en = {
       ],
       bullets: [
         "Empresas de envíos (por ejemplo Australia Post o Sendle): tu nombre, dirección y celular, para entregar tu paquete.",
-        "Proveedores de hosting y base de datos (Vercel y Supabase): guardan el sitio y nuestra base de pedidos.",
+        "Proveedores de hosting y base de datos (Hostinger y Supabase): guardan el sitio y nuestra base de pedidos.",
         "WhatsApp (Meta): cuando nos escribes o te escribimos sobre tu pedido.",
         "Nuestro proveedor de email: cuando nos escribes por email.",
         "Bancos: para recibir tu transferencia o devolverte dinero.",

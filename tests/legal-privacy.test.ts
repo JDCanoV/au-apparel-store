@@ -37,11 +37,12 @@ describe("privacyMessages", () => {
     expect(text).toContain("Supabase");
   });
 
-  it("does not mention Sydney or Sídney anywhere in EN or ES policy", () => {
+  it("does not mention Sydney, Sídney or Vercel anywhere in EN or ES policy", () => {
     for (const locale of ["en", "es"] as const) {
       for (const text of collectPolicyStrings(privacyMessages[locale])) {
         expect(text).not.toMatch(/s[ií]dney/i);
         expect(text).not.toMatch(/sydney/i);
+        expect(text).not.toMatch(/vercel/i);
       }
     }
   });
